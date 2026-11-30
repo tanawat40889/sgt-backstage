@@ -2372,7 +2372,7 @@ function renderInspBody() {
 
   const s = editSrc();
   const vis = !!s && VISUAL.includes(s.type);
-  // the row is always there, so picking a source never changes the bar's height
+  // the card is always there, so picking a source never changes the panel's height
   $('srcSet').classList.toggle('none', !s);
   $('geomBtn').hidden = !vis;
   if (!vis) {
@@ -2841,7 +2841,7 @@ $('tpPick').onchange = () => {
   pickFile($('tpPick').value);
   $('tpPick').blur();
 };
-// the bar starts closed, to leave the stages as much room as possible
+// the bar starts open (see #transport in index.html)
 $('tpToggle').onclick = () => {
   const open = $('transport').hidden;
   $('transport').hidden = !open;

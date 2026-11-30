@@ -220,7 +220,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 
 /* ---------- project: transport (seek bar + bookmarks) ---------- */
 /* fixed-height rows throughout: nothing here may push the screens up or down while working */
-#transport { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 14px 8px; background: var(--bg); font-size: 12px; }
+#transport { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 14px 6px; background: var(--bg); font-size: 12px; }
 #transport.off { color: var(--text-dim); }
 #tpPick { font: inherit; font-weight: 600; max-width: 220px; color: var(--text); background: var(--surface-2); border: 1px solid #262626; border-radius: 6px; padding: 3px 6px; }
 #tpName { max-width: 200px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -256,14 +256,14 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 
 /* song lists of the Preview and Live shots */
 #plLists { flex: 1 0 100%; display: flex; gap: 14px; color: var(--text); }
-#plLive, #plPv { height: 114px; overflow: hidden; }
+#plLive, #plPv { height: 72px; overflow: hidden; }
 .plCol { flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
-.plHead { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 4px; }
+.plHead { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 3px; }
 .plHead.pv { color: var(--pv); }
 .plHead.live { color: var(--live); }
 .plCol p { margin: 0; }
-/* about four songs tall; longer lists scroll inside the box */
-.plCol ol { position: relative; list-style: none; margin: 0; padding: 0; height: 114px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a3a3a transparent; }
+/* about three songs tall; longer lists scroll inside the box */
+.plCol ol { position: relative; list-style: none; margin: 0; padding: 0; height: 72px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a3a3a transparent; }
 .plCol li { display: flex; align-items: center; gap: 8px; padding: 2px 6px; border-radius: 5px; }
 .plCol li.can { cursor: pointer; }
 .plCol li.can:hover { background: var(--surface-3); }
@@ -304,7 +304,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 #tpToggle.on { color: #fff; background: var(--accent-soft); border-color: var(--accent); }
 
 /* ---------- project: layers ---------- */
-#layers { flex: 0 0 auto; max-height: 50%; overflow-y: auto; background: var(--bg); }
+#layers { flex: 1; min-width: 0; overflow-y: auto; background: var(--bg); }
 .layer { height: 92px; }
 .bin { overflow-y: hidden; }
 
@@ -385,45 +385,68 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .addShot { flex: 0 0 76px; height: 58px; font-size: 22px; font-weight: 400; color: var(--text-dim); background: transparent; border: 1px dashed #333333; border-radius: 7px; padding: 0; }
 .addShot:hover { color: #fff; background: var(--accent-soft); border-color: var(--accent); }
 
-/* ---------- project: inspector (bar above the layers) ---------- */
-#insp { flex: 0 0 96px; height: 96px; display: flex; align-items: center; padding: 8px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 12px; overflow: hidden; }
-#inspBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
-#insp .irow { height: 30px; flex-shrink: 0; display: flex; align-items: center; gap: 18px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-/* settings of the selected source, tied visually to its chip above */
-#insp #srcSet { height: 42px; padding: 0 10px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); gap: 12px; }
-#srcSet.none { border-color: var(--border); background: none; }
-#srcName:disabled { opacity: 1; background: none; border-color: transparent; }
-#srcName { flex-shrink: 0; width: 170px; font-weight: 700; color: #fff; background: rgba(0,0,0,.25); border-color: transparent; }
-#srcName:hover:not(:disabled) { border-color: #3a3a3a; }
-#insp .grp { flex-shrink: 0; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-#insp .cap { font-size: 11px; font-weight: 600; color: var(--text-dim); margin-left: 4px; }
-#insp .cap:first-child { margin-left: 0; }
-#insp label { display: flex; align-items: center; gap: 4px; color: var(--text-dim); }
+/* ---------- project: inspector (side panel, right of the scenes) ---------- */
+/* the scenes and the panel share one row of fixed height: neither moves the screens above */
+#deck { flex: 0 0 auto; height: 352px; max-height: 50%; display: flex; border-top: 1px solid var(--border); }
+#insp {
+  flex: 0 0 340px;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  background: var(--surface-2);
+  border-left: 1px solid var(--border);
+  font-size: 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#inspEmpty { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; color: var(--text-dim); }
+#inspEmpty b { font-size: 13px; color: var(--text); }
+#inspBody { display: flex; flex-direction: column; gap: 6px; }
+#insp .card { display: flex; flex-direction: column; gap: 7px; padding: 8px 10px 9px; border: 1px solid var(--border); border-radius: 12px; background: rgba(255,255,255,.025); }
+.cardHead { font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); }
+/* settings of the selected source, tied visually to the Sources card above it */
+#insp #srcSet { border-color: rgba(94,234,212,.35); background: var(--accent-soft); }
+#srcSet.none { border-color: var(--border); background: rgba(255,255,255,.025); }
+#srcSet.none > :not(.cardHead):not(#srcName) { display: none; }
+/* caption, input, caption, input; the note takes the whole second row */
+#insp .fields { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 56px; align-items: center; gap: 8px; }
+#insp .fld { display: contents; }
+#insp .fld.full input { grid-column: 2 / -1; }
+#insp .cap { font-size: 11px; font-weight: 600; color: var(--text-dim); text-align: left; }
+#insp .line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#insp .line.wrap { flex-wrap: wrap; gap: 6px 14px; }
+/* a row whose buttons are all hidden takes no room */
+#insp .line.opt:not(:has(> :not([hidden]))) { display: none; }
+#insp label { display: flex; align-items: center; gap: 5px; color: var(--text-dim); }
 #loopLbl, #plGrp label { color: var(--text); }
 #insp input, #geomPanel input {
   font: inherit;
   color: var(--text);
   background: var(--bg);
   border: 1px solid #262626;
-  border-radius: 6px;
-  padding: 4px 6px;
+  border-radius: 8px;
+  padding: 5px 8px;
 }
-#insp input[type=number] { width: 60px; }
+#insp .fld input { width: 100%; }
+#srcName { flex: 1; min-width: 0; }
+#insp input[type=number] { width: 58px; padding: 4px 6px; }
 #geomPanel input { width: 68px; }
 #pdfPage { text-align: center; }
 #pdfNav button { padding: 3px 12px; font-size: 13px; }
-#insp input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+#insp input[type=checkbox] { width: 15px; height: 15px; margin: 0; padding: 0; accent-color: var(--accent); }
 #insp input:disabled { opacity: .4; }
-#shotName { width: 150px; }
-#shotAbbr { width: 52px; text-align: center; font-weight: 700; }
+#shotAbbr { text-align: center; font-weight: 700; }
 #shotAbbr::placeholder { color: var(--text-dim); font-weight: 400; }
 #insp input:focus, #geomPanel input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-#insp button { padding: 4px 10px; font-size: 12px; border-radius: 6px; }
-
-#insp label, #insp button, #noGeom { flex-shrink: 0; white-space: nowrap; }
+#insp button { padding: 5px 10px; font-size: 12px; border-radius: 8px; white-space: nowrap; }
+#srcName { font-weight: 700; color: #fff; background: rgba(0,0,0,.25); }
+#srcName:disabled { opacity: 1; background: none; border-color: transparent; padding-left: 0; font-weight: 400; color: var(--text-dim); }
+#srcName:hover:not(:disabled) { border-color: #3a3a3a; }
+#geomSum, #trimLen { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Sources: a dropdown button showing the selected source */
-#srcBtn { display: flex; align-items: center; gap: 6px; min-width: 150px; max-width: 280px; font-weight: 400; background: var(--bg); border-color: #262626; }
+#srcBtn { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 400; background: var(--bg); border-color: #262626; }
 #srcBtn:hover { background: var(--bg); border-color: var(--accent); }
 #srcBtn .kind, .srcRow .kind { font-size: 9px; font-weight: 700; text-transform: uppercase; padding: 2px 5px; border-radius: 4px; background: rgba(255,255,255,.1); flex-shrink: 0; }
 #srcBtn .name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
@@ -639,9 +662,9 @@ button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(94,234,212,.25) inset, 0 8px
 
 #transport { background: transparent; }
 .plCol { border-radius: 16px; background: var(--card); border-color: var(--edge); }
-#insp { background: rgba(10,10,10,.9); border-bottom-color: var(--edge); }
-#insp #srcSet { border-radius: 14px; border-color: rgba(94,234,212,.35); background: rgba(20,184,166,.07); }
-#insp input, #geomPanel input, #srcBtn { border-radius: 8px; }
+#deck { border-top-color: var(--edge); }
+#insp { background: rgba(10,10,10,.9); border-left-color: var(--edge); }
+#insp .card { border-radius: 14px; }
 #srcList li, .bm { border-radius: 99px; }
 
 #layers { background: transparent; }
@@ -719,6 +742,7 @@ button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(94,234,212,.25) inset, 0 8px
 :root[data-theme=light] #meter .cover { background: #e3e9e9; }
 :root[data-theme=light] #meter .peak { background: #121616; }
 :root[data-theme=light] #insp { background: rgba(255,255,255,.9); }
+:root[data-theme=light] #insp .card { background: rgba(0,0,0,.025); }
 :root[data-theme=light] #insp #srcSet { background: rgba(13,148,136,.06); border-color: rgba(13,148,136,.4); }
 :root[data-theme=light] .layer { background: rgba(255,255,255,.75); }
 :root[data-theme=light] .layer:nth-child(even) { background: rgba(240,245,245,.75); }
@@ -772,3 +796,7 @@ button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(94,234,212,.25) inset, 0 8px
 #layers .shot.live .thumb { border-color: var(--live); box-shadow: 0 0 12px rgba(255,77,109,.4); }
 :root[data-theme=light] #layers .shot.pv .thumb { border-color: var(--pv); }
 :root[data-theme=light] #layers .shot.live .thumb { border-color: var(--live); }
+
+@media (max-width: 960px) {
+  #insp { flex-basis: 280px; width: 280px; }
+}

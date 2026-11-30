@@ -64,7 +64,7 @@
       <span id="projPath" class="dim"></span>
     </div>
     <div class="actions">
-      <button id="tpToggle" title="แสดง / ซ่อนแถบเลื่อนเพลงและ bookmark">แถบเวลา ▾</button>
+      <button id="tpToggle" class="on" title="แสดง / ซ่อนแถบเลื่อนเพลงและ bookmark">แถบเวลา ▴</button>
       <button id="roomBtn" title="รหัสเชื่อมต่อของเครื่องนี้ ใช้กรอกในหน้า Countdown หรือ Remote บนเครื่องอื่น"></button>
       <button id="cdBtn" title="ลิงก์และ QR ของหน้า Countdown และ Remote">Countdown · Remote</button>
       <button id="fullBtn" hidden title="ให้จอ Output เต็มจอ ไม่มีแถบ URL (กด Esc บนจอ Output เพื่อออก)">⛶ Output เต็มจอ</button>
@@ -97,7 +97,7 @@
     </div>
   </section>
 
-  <div id="transport" class="off" hidden>
+  <div id="transport" class="off">
     <span id="tpMode"></span>
     <span id="tpName"></span>
     <select id="tpPick" hidden title="scene นี้มีหลายไฟล์: เลือกว่าแถบเวลาจะเลื่อนไฟล์ไหน"></select>
@@ -116,52 +116,70 @@
     </div>
   </div>
 
-  <section id="insp">
-    <span id="inspEmpty" class="dim">คลิก scene เพื่อแก้ไข</span>
-    <div id="inspBody" hidden>
-      <div class="irow">
-        <label class="grp"><span class="cap">ชื่อ scene</span><input id="shotName" type="text" autocomplete="off"></label>
-        <label class="grp" title="ตัวอักษรที่แสดงบนปุ่ม scene เว้นว่างไว้เพื่อให้ย่อจากชื่ออัตโนมัติ"><span class="cap">ตัวย่อ</span><input id="shotAbbr" type="text" maxlength="4" autocomplete="off"></label>
-        <label class="grp" title="โน้ตสำหรับทีมงาน แสดงข้างป้าย Preview / Live และบน Remote ไม่ขึ้นจอ Output"><span class="cap">โน้ต</span><input id="shotNote" type="text" autocomplete="off" placeholder="เช่น รอพิธีกรพูดจบ"></label>
-        <div class="grp">
-          <span class="cap">Sources</span>
-          <button id="srcBtn" title="เลือก source ที่จะตั้งค่า เรียงลำดับ หรือลบ"></button>
-          <button id="addSrcBtn">+ เพิ่ม</button>
+  <div id="deck">
+    <section id="layers"></section>
+
+    <aside id="insp">
+      <div id="inspEmpty">
+        <b>แก้ไข scene</b>
+        <span>คลิก scene ทางซ้ายเพื่อแก้ไข</span>
+      </div>
+      <div id="inspBody" hidden>
+        <div class="card">
+          <div class="cardHead">Scene</div>
+          <div class="fields">
+            <label class="fld"><span class="cap">ชื่อ</span><input id="shotName" type="text" autocomplete="off"></label>
+            <label class="fld" title="ตัวอักษรที่แสดงบนปุ่ม scene เว้นว่างไว้เพื่อให้ย่อจากชื่ออัตโนมัติ"><span class="cap">ย่อ</span><input id="shotAbbr" type="text" maxlength="4" autocomplete="off"></label>
+            <label class="fld full" title="โน้ตสำหรับทีมงาน แสดงข้างป้าย Preview / Live และบน Remote ไม่ขึ้นจอ Output"><span class="cap">โน้ต</span><input id="shotNote" type="text" autocomplete="off" placeholder="เช่น รอพิธีกรพูดจบ"></label>
+          </div>
         </div>
-        <button id="splitBtn" hidden title="วาง 2 ภาพแรกของ scene ให้กลืนกันตรงกลาง: ซ้ายขวา บนล่าง หรือเฉียง">แบ่ง 2 จอ ▾</button>
-        <div id="plGrp" class="grp" hidden>
-          <label title="เล่นไฟล์เสียงใน scene นี้ต่อกันตามลำดับ แทนการเล่นพร้อมกัน"><input id="plOn" type="checkbox">Playlist</label>
-          <label title="ช่วงที่เพลงเก่ากับเพลงใหม่เล่นซ้อนกัน">Cross<input id="plCross" type="number" min="0" max="30" step="0.5">วิ</label>
-          <label title="เล่นเพลงต่อกัน จบเพลงสุดท้ายแล้วกลับไปเพลงแรก (ถ้าไม่ติ๊ก Playlist จะเล่นต่อกันแบบไม่ cross)"><input id="plLoop" type="checkbox">Loop</label>
+
+        <div class="card">
+          <div class="cardHead">Sources</div>
+          <div class="line">
+            <button id="srcBtn" title="เลือก source ที่จะตั้งค่า เรียงลำดับ หรือลบ"></button>
+            <button id="addSrcBtn">+ เพิ่ม</button>
+          </div>
+          <div id="plGrp" class="line wrap" hidden>
+            <label title="เล่นไฟล์เสียงใน scene นี้ต่อกันตามลำดับ แทนการเล่นพร้อมกัน"><input id="plOn" type="checkbox">Playlist</label>
+            <label title="ช่วงที่เพลงเก่ากับเพลงใหม่เล่นซ้อนกัน">Cross<input id="plCross" type="number" min="0" max="30" step="0.5">วิ</label>
+            <label title="เล่นเพลงต่อกัน จบเพลงสุดท้ายแล้วกลับไปเพลงแรก (ถ้าไม่ติ๊ก Playlist จะเล่นต่อกันแบบไม่ cross)"><input id="plLoop" type="checkbox">Loop</label>
+          </div>
+          <div class="line opt">
+            <button id="splitBtn" hidden title="วาง 2 ภาพแรกของ scene ให้กลืนกันตรงกลาง: ซ้ายขวา บนล่าง หรือเฉียง">แบ่ง 2 จอ ▾</button>
+            <div id="cueGrp" hidden>
+              <button id="cueBtn" title="cue ของแต่ละทีม (JSON)"></button>
+              <input id="cueFile" type="file" accept=".json,application/json" hidden>
+            </div>
+          </div>
         </div>
-        <div id="cueGrp" class="grp" hidden>
-          <button id="cueBtn" title="cue ของแต่ละทีม (JSON)"></button>
-          <input id="cueFile" type="file" accept=".json,application/json" hidden>
+
+        <div id="srcSet" class="card none">
+          <div class="cardHead">Source ที่เลือก</div>
+          <div class="line">
+            <input id="srcName" type="text" autocomplete="off" title="ชื่อ source (แก้ได้)" placeholder='กด "+ เพิ่ม" เพื่อใส่ source'>
+            <label id="loopLbl" title="เล่นจบแล้วเริ่มใหม่ไปเรื่อยๆ (เสียงจะค่อยๆ เบาลงก่อนวนกลับ แล้วค่อยๆ ดังขึ้น)" hidden><input id="loopOn" type="checkbox">Loop</label>
+          </div>
+          <div id="pdfNav" class="line" hidden>
+            <button id="pdfPrev" title="หน้าก่อน (← หรือ PageUp)">◀</button>
+            <label>หน้า<input id="pdfPage" type="number" min="1"></label>
+            <span id="pdfCount" class="dim"></span>
+            <button id="pdfNext" title="หน้าถัดไป (→ หรือ PageDown)">▶</button>
+          </div>
+          <div id="trimGrp" class="line wrap" hidden title="ตัดช่วงต้นหรือท้ายของไฟล์ออก (วินาที) ไฟล์จริงไม่ถูกแก้">
+            <label>ตัดหน้า<input id="trimIn" type="number" min="0" step="0.5">วิ</label>
+            <label>ตัดท้าย<input id="trimOut" type="number" min="0" step="0.5">วิ</label>
+            <span id="trimLen" class="dim"></span>
+          </div>
+          <span id="noGeom" class="dim" hidden>source เสียง ไม่มีการตั้งค่าตำแหน่ง</span>
+          <div class="line opt">
+            <button id="geomBtn" hidden title="ตำแหน่ง ขนาด crop ขอบจาง และมุมโค้งของ source นี้">ปรับภาพ ▾</button>
+            <span id="geomSum" class="dim"></span>
+          </div>
         </div>
       </div>
-
-      <div id="srcSet" class="irow none">
-        <input id="srcName" type="text" autocomplete="off" title="ชื่อ source (แก้ได้)" placeholder='กด "+ เพิ่ม" เพื่อใส่ source'>
-        <div id="pdfNav" class="grp" hidden>
-          <button id="pdfPrev" title="หน้าก่อน (← หรือ PageUp)">◀</button>
-          <label>หน้า<input id="pdfPage" type="number" min="1"></label>
-          <span id="pdfCount" class="dim"></span>
-          <button id="pdfNext" title="หน้าถัดไป (→ หรือ PageDown)">▶</button>
-        </div>
-        <label id="loopLbl" title="เล่นจบแล้วเริ่มใหม่ไปเรื่อยๆ" hidden><input id="loopOn" type="checkbox">Loop</label>
-        <div id="trimGrp" class="grp" hidden title="ตัดช่วงต้นหรือท้ายของไฟล์ออก (วินาที) ไฟล์จริงไม่ถูกแก้">
-          <label>ตัดหน้า<input id="trimIn" type="number" min="0" step="0.5">วิ</label>
-          <label>ตัดท้าย<input id="trimOut" type="number" min="0" step="0.5">วิ</label>
-          <span id="trimLen" class="dim"></span>
-        </div>
-        <span id="noGeom" class="dim" hidden>source เสียง ไม่มีการตั้งค่าตำแหน่ง</span>
-        <button id="geomBtn" hidden title="ตำแหน่ง ขนาด crop ขอบจาง และมุมโค้งของ source นี้">ปรับภาพ ▾</button>
-        <span id="geomSum" class="dim"></span>
-      </div>
-    </div>
-  </section>
-
-  <section id="layers"></section>
+    </aside>
+  </div>
 </main>
 
 <div id="addMenu" hidden></div>
