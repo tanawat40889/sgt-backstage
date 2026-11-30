@@ -1253,6 +1253,7 @@ async function openOutput() {
 // called by output.html once it has loaded
 function outputReady(w) {
   outWin = w;
+  keepAwake(w);
   $('outBtn').classList.add('on');
   $('outBtn').textContent = 'ปิดจอ Output';
   $('fullBtn').hidden = false;
@@ -3081,6 +3082,27 @@ document.addEventListener('keydown', e => {
 });
 
 addEventListener('pagehide', () => outWin?.close());
+
+// Keep the computer awake while a window of the app is in view. The browser drops the
+// lock whenever that window is hidden (or may drop it, e.g. on low battery), so it is
+// asked for again. Output holds its own: it stays in view when the control page is not.
+function keepAwake(w) {
+  if (!w.navigator.wakeLock) return;
+  let lock = null, asking = false;
+  const ask = async () => {
+    if (w.closed || asking || w.document.visibilityState !== 'visible' || (lock && !lock.released)) return;
+    asking = true;
+    // refused: the next try may work
+    try { lock = await w.navigator.wakeLock.request('screen'); } catch { /* keep going */ }
+    asking = false;
+  };
+  w.document.addEventListener('visibilitychange', ask);
+  w.addEventListener('pointerdown', ask);
+  const timer = w.setInterval(ask, 30000);
+  w.addEventListener('pagehide', () => w.clearInterval(timer));
+  ask();
+}
+keepAwake(window);
 
 if (!('showDirectoryPicker' in window)) {
   $('newBtn').disabled = $('pickBtn').disabled = true;
