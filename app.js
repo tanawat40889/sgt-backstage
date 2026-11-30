@@ -165,6 +165,11 @@ function normalize(data) {
     });
   }
   while (data.layers.length > LAYERS && !data.layers.at(-1).shots.length) data.layers.pop();
+  // the project-wide "equal loudness" switch became two checkboxes on every file
+  if (data.level === false) {
+    for (const l of data.layers) for (const sh of l.shots) for (const s of sh.sources) Object.assign(s, { level: false, flat: false });
+  }
+  delete data.level;
   data.version = 2;
   data.app = APP_IDS[0];
   return data;
@@ -328,7 +333,7 @@ async function stepHistory(fromKey, toKey, done, none) {
   hist.base = JSON.stringify(data);
   hist.key = histKey(data);
   await Promise.all(allShots().flatMap(sh => sh.sources).filter(x => x.src).map(x => loadUrl(x.src)));
-  setLevel(levelOn());
+  applyLevels();
   // a scene that no longer exists leaves its layer empty
   for (const ids of [sel.pv, sel.live]) ids.forEach((id, i) => { if (id && !findShot(id)) ids[i] = null; });
   if (edit && !findShot(edit.shotId)) edit = null;
@@ -714,7 +719,6 @@ async function renderProject() {
 
   await Promise.all(allShots().flatMap(sh => sh.sources).filter(s => s.src).map(s => loadUrl(s.src)));
   levelAll();
-  $('levelBtn').classList.toggle('on', levelOn());
   sel = { pv: data.layers.map(() => null), live: data.layers.map(() => null) };
   stages = { pv: makeStage($('pvStage')), live: makeStage($('liveStage')) };
   attachOutput();
@@ -1034,7 +1038,10 @@ const levels = new Map();
 const levelJobs = new Map();
 let levelQueue = Promise.resolve();
 
-const levelOn = () => cur?.data.level !== false;
+// both on unless a source says otherwise: level = every file at the same loudness,
+// flat = the quiet and loud parts of one video at the same loudness
+const levelAcross = s => s?.level !== false;
+const levelWithin = s => s?.type === 'video' && s.flat !== false;
 const dbOf = x => 10 * Math.log10(x || 1e-12);
 const clampDb = x => Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, x));
 
@@ -1049,10 +1056,13 @@ function envAt(env, t) {
 // seconds ahead of the picture the gain is set for, so a loud part is already lowered
 const LEVEL_AHEAD = 0.25;
 const levelDb = (m, t) => {
-  if (!levelOn()) return 0;
-  const lv = levels.get(srcOf(m)?.src);
+  const s = srcOf(m);
+  const lv = levels.get(s?.src);
   if (!lv) return 0;
-  return lv.env ? envAt(lv.env, t) : lv.db || 0;
+  const whole = lv.db || 0;
+  // flat but not level: the video keeps its own overall loudness
+  if (levelWithin(s) && lv.env) return clampDb(envAt(lv.env, t) - (levelAcross(s) ? 0 : whole));
+  return levelAcross(s) ? whole : 0;
 };
 const levelGain = m => 10 ** (levelDb(m, m.currentTime || 0) / 20);
 
@@ -1183,27 +1193,25 @@ function applyLevels(src) {
   }
 }
 
-function setLevel(on) {
-  $('levelBtn').classList.toggle('on', on);
-  applyLevels();
+// the two checkboxes of a file
+for (const [id, key] of [['lvlAcross', 'level'], ['lvlWithin', 'flat']]) {
+  $(id).onchange = guard(async () => {
+    const s = editSrc();
+    if ($(id).checked) delete s[key];
+    else s[key] = false;
+    applyLevels(s.src);
+    await save();
+    renderInsp();
+  });
 }
-
-const toggleLevel = guard(async () => {
-  if (!cur) return;
-  if (levelOn()) cur.data.level = false;
-  else delete cur.data.level;
-  setLevel(levelOn());
-  levelAll();
-  await save();
-});
 
 // what the inspector says about a file
 function levelText(s) {
-  if (!levelOn()) return '';
+  if (!levelAcross(s) && !levelWithin(s)) return '';
   const lv = levels.get(s.src);
   if (!lv) return 'กำลังวัดระดับเสียง…';
   const sign = x => `${x > 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`;
-  if (lv.env) {
+  if (levelWithin(s) && lv.env) {
     const lo = Math.min(...lv.env);
     const hi = Math.max(...lv.env);
     return `ปรับเสียงตลอดทั้งวิดีโอ ${sign(lo)} ถึง ${sign(hi)} dB`;
@@ -2589,10 +2597,14 @@ function renderInspBody() {
   $('loopLbl').hidden = !loopable;
   $('loopOn').checked = !!s?.loop;
   $('trimGrp').hidden = !s || !isFile(s);
+  $('levelGrp').hidden = !s || !isFile(s);
   if (s && isFile(s)) {
     for (const k of ['trimIn', 'trimOut']) if (document.activeElement !== $(k)) $(k).value = s[k] ?? 0;
     const len = lenOf(s);
     $('trimLen').textContent = Number.isFinite(len) ? `เหลือ ${fmtDur(len)}` : '';
+    $('lvlAcross').checked = levelAcross(s);
+    $('lvlWithin').checked = levelWithin(s);
+    $('lvlWithinLbl').hidden = s.type !== 'video';
     $('lvlInfo').textContent = levelText(s);
   }
   $('noGeom').hidden = !s || vis || loopable;
@@ -3013,10 +3025,6 @@ $('plCross').onchange = guard(async () => {
   await shotChanged(shot);
 });
 $('goBtn').onclick = guard(go);
-$('levelBtn').onclick = () => {
-  toggleLevel();
-  $('levelBtn').blur();
-};
 $('duckBtn').onclick = () => {
   toggleDuck();
   $('duckBtn').blur();

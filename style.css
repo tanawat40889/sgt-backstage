@@ -419,7 +419,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 /* a row whose buttons are all hidden takes no room */
 #insp .line.opt:not(:has(> :not([hidden]))) { display: none; }
 #insp label { display: flex; align-items: center; gap: 5px; color: var(--text-dim); }
-#loopLbl, #plGrp label { color: var(--text); }
+#loopLbl, #plGrp label, #levelGrp label { color: var(--text); }
 #insp input, #geomPanel input {
   font: inherit;
   color: var(--text);
@@ -776,7 +776,7 @@ button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(94,234,212,.25) inset, 0 8px
 :root[data-theme=light] #toast { background: #fff; box-shadow: 0 8px 30px rgba(0,0,0,.15); }
 
 /* ---------- blackout, scene notes ---------- */
-#levelBtn, #duckBtn { height: 32px; flex-shrink: 0; padding: 0; font-size: 12px; font-weight: 700; border-radius: 12px; }
+#duckBtn { height: 32px; flex-shrink: 0; padding: 0; font-size: 12px; font-weight: 700; border-radius: 12px; }
 #duckBtn.on { background: #f59e0b; border-color: transparent; color: #1a1200; box-shadow: 0 0 16px rgba(245,158,11,.5); }
 #blackBtn { height: 32px; flex-shrink: 0; padding: 0; font-size: 12px; font-weight: 700; border-radius: 12px; }
 #blackBtn.on { background: var(--live); border-color: transparent; color: #fff; box-shadow: 0 0 18px rgba(255,77,109,.55); animation: blackPulse 1.2s ease-in-out infinite alternate; }
@@ -801,6 +801,3 @@ button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(94,234,212,.25) inset, 0 8px
   #insp { flex-basis: 280px; width: 280px; }
 }
 
-#levelBtn:not(.on) { color: var(--text-dim); font-weight: 400; }
-#levelBtn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-2); }
-:root[data-theme=light] #levelBtn.on { color: var(--accent); }

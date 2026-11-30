@@ -83,7 +83,6 @@
         <button class="trans active" data-t="cut">Cut</button>
         <button class="trans" data-t="smooth">Fade</button>
       </div>
-      <button id="levelBtn" class="on" title="ปรับเสียงเพลงและวิดีโอทุกไฟล์ให้ดังเท่าๆ กันอัตโนมัติ (วัดจากไฟล์ ไฟล์จริงไม่ถูกแก้) กดอีกครั้งเพื่อปิด">เสียงเท่ากัน</button>
       <button id="duckBtn" title="ลดเสียงเพลง / วิดีโอบน Live เหลือ 20% เช่นตอนพิธีกรพูด กดอีกครั้งเพื่อกลับมาดังเท่าเดิม (D)">ลดเสียง</button>
       <button id="blackBtn" title="จอ Output เป็นสีดำและค่อยๆ ปิดเสียง กดอีกครั้งเพื่อกลับมา (B)">จอดำ</button>
     </div>
@@ -171,6 +170,10 @@
             <label>ตัดหน้า<input id="trimIn" type="number" min="0" step="0.5">วิ</label>
             <label>ตัดท้าย<input id="trimOut" type="number" min="0" step="0.5">วิ</label>
             <span id="trimLen" class="dim"></span>
+          </div>
+          <div id="levelGrp" class="line wrap" hidden>
+            <label title="ปรับเสียงของไฟล์นี้ให้ดังเท่ากับเพลงและวิดีโออื่นๆ (ไฟล์จริงไม่ถูกแก้)"><input id="lvlAcross" type="checkbox">ทุกไฟล์ดังเท่ากัน</label>
+            <label id="lvlWithinLbl" title="ปรับเสียงภายในวิดีโอนี้ ให้ท่อนเบากับท่อนดังดังเท่ากันตลอด"><input id="lvlWithin" type="checkbox">เท่ากันตลอดวิดีโอ</label>
           </div>
           <span id="lvlInfo" class="dim"></span>
           <span id="noGeom" class="dim" hidden>source เสียง ไม่มีการตั้งค่าตำแหน่ง</span>
