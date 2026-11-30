@@ -1014,73 +1014,146 @@ function setDuck(on) {
   }
 }
 
-/* ---------- level: every file plays at about the same loudness ---------- */
+/* ---------- level: every file, and every part of a video, plays at about the same loudness ---------- */
 
 // Each file is measured once (its average loudness, silence left out) and played with the
-// gain that brings it to LEVEL_DB. Quiet files are lifted only as far as their peaks allow,
-// so nothing clips, and no file is moved by more than LEVEL_MAX dB.
+// gain that brings it to LEVEL_DB. A video also gets a gain for every half second, so its
+// quiet and loud parts come out even too. Quiet parts are lifted only as far as their
+// peaks allow, so nothing clips, and nothing is moved by more than LEVEL_MAX dB.
 const LEVEL_DB = -18;
 const LEVEL_MAX = 12;
 const LEVEL_PEAK = -1.5;
+// seconds per step of a video's gain curve
+const LEVEL_STEP = 0.5;
 // bigger files are not measured: decoding one takes too much memory
 const LEVEL_SIZE = 150e6;
-const LEVEL_KEY = 'sgtbs-level';
-// src -> dB to apply (NaN = measured, nothing to apply), and the pending measurements
+const LEVEL_KEY = 'sgtbs-level2';
+// src -> { db, env }: db = dB to apply to the whole file (NaN = nothing), env = the
+// gain of each step of a video; and the pending measurements
 const levels = new Map();
 const levelJobs = new Map();
 let levelQueue = Promise.resolve();
 
 const levelOn = () => cur?.data.level !== false;
-const levelGain = m => {
-  const db = levelOn() ? levels.get(srcOf(m)?.src) : 0;
-  return db ? 10 ** (db / 20) : 1;
-};
+const dbOf = x => 10 * Math.log10(x || 1e-12);
+const clampDb = x => Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, x));
 
-// average (gated) loudness and peak of a decoded file, in dB below full scale
-function measure(buf) {
-  const n = buf.length;
+// gain (dB) of a curve at a time, between its steps
+function envAt(env, t) {
+  const x = Math.max(0, t / LEVEL_STEP);
+  const k = Math.min(env.length - 1, Math.floor(x));
+  const next = env[Math.min(env.length - 1, k + 1)];
+  return env[k] + (next - env[k]) * Math.min(1, x - k);
+}
+
+// seconds ahead of the picture the gain is set for, so a loud part is already lowered
+const LEVEL_AHEAD = 0.25;
+const levelDb = (m, t) => {
+  if (!levelOn()) return 0;
+  const lv = levels.get(srcOf(m)?.src);
+  if (!lv) return 0;
+  return lv.env ? envAt(lv.env, t) : lv.db || 0;
+};
+const levelGain = m => 10 ** (levelDb(m, m.currentTime || 0) / 20);
+
+// a video's gain follows its own time
+function levelFollow(m) {
+  const set = (t, sec) => {
+    if (m._lvl && levels.get(srcOf(m)?.src)?.env) ramp(m._lvl, null, 10 ** (levelDb(m, t) / 20), sec);
+  };
+  m.addEventListener('timeupdate', () => set(m.currentTime + LEVEL_AHEAD, LEVEL_AHEAD));
+  m.addEventListener('seeking', () => set(m.currentTime, 0.05));
+}
+
+// per half second: mean square and peak of a decoded file
+function windows(buf) {
+  const win = Math.round(buf.sampleRate * LEVEL_STEP);
   const ch = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
-  const win = Math.round(buf.sampleRate * 0.4);
   const ms = [];
-  let peak = 0;
-  for (let at = 0; at < n; at += win) {
-    const end = Math.min(n, at + win);
+  const pk = [];
+  for (let at = 0; at + win <= buf.length; at += win) {
     let sum = 0;
+    let peak = 0;
     for (const d of ch) {
-      for (let i = at; i < end; i++) {
+      for (let i = at; i < at + win; i++) {
         const v = d[i];
         sum += v * v;
         if (v > peak) peak = v;
         else if (-v > peak) peak = -v;
       }
     }
-    if (end - at === win) ms.push(sum / (win * ch.length));
+    ms.push(sum / (win * ch.length));
+    pk.push(dbOf(peak * peak));
   }
-  // silence is not part of the average: first below -60 dB, then 10 dB under the rest
-  const db = x => 10 * Math.log10(x || 1e-12);
-  let live = ms.filter(x => db(x) > -60);
-  if (!live.length) return null;
-  const avg = a => a.reduce((p, x) => p + x, 0) / a.length;
-  live = live.filter(x => db(x) > db(avg(live)) - 10);
-  return { loud: db(avg(live)), peak: db(peak * peak) };
+  return { ms, pk };
 }
 
-async function levelOfFile(file) {
-  const key = `${LEVEL_KEY}:${file.name}:${file.size}:${file.lastModified}`;
-  const saved = Number(localStorage.getItem(key));
-  if (localStorage.getItem(key) !== null && Number.isFinite(saved)) return saved;
-  if (file.size > LEVEL_SIZE) return NaN;
-  let db = NaN;
+const mean = a => a.reduce((p, x) => p + x, 0) / a.length;
+
+// the average loudness of the parts that are not silence: first those above -60 dB, then
+// those within 10 dB of what is left
+function loudness(ms) {
+  let live = ms.filter(x => dbOf(x) > -60);
+  if (!live.length) return null;
+  live = live.filter(x => dbOf(x) > dbOf(mean(live)) - 10);
+  return dbOf(mean(live));
+}
+
+// one gain for the whole file
+function wholeGain({ ms, pk }) {
+  const loud = loudness(ms);
+  if (loud === null) return NaN;
+  let db = clampDb(LEVEL_DB - loud);
+  // a boost may not push the peaks over the ceiling
+  if (db > 0) db = Math.max(0, Math.min(db, LEVEL_PEAK - Math.max(...pk)));
+  return db;
+}
+
+// a gain for every step: the loudness of about 2.5 s around it, smoothed; pauses keep the
+// gain of the speech beside them, so room noise is not lifted
+function gainCurve({ ms, pk }) {
+  const loud = loudness(ms);
+  if (loud === null) return null;
+  const on = ms.map(x => dbOf(x) > Math.max(-50, loud - 28));
+  let g = ms.map((_, i) => {
+    let sum = 0;
+    let n = 0;
+    for (let j = Math.max(0, i - 2); j <= Math.min(ms.length - 1, i + 2); j++) {
+      if (on[j]) { sum += ms[j]; n++; }
+    }
+    return n ? clampDb(LEVEL_DB - dbOf(sum / n)) : null;
+  });
+  const first = g.find(x => x !== null) ?? 0;
+  let last = first;
+  g = g.map(x => (last = x ?? last));
+  for (let pass = 0; pass < 2; pass++) {
+    g = g.map((_, i) => mean(g.slice(Math.max(0, i - 1), i + 2)));
+  }
+  return g.map((x, i) => {
+    if (x > 0) x = Math.max(0, Math.min(x, LEVEL_PEAK - Math.max(...pk.slice(Math.max(0, i - 1), i + 2))));
+    return Math.round(x * 10) / 10;
+  });
+}
+
+async function levelOfFile(file, video) {
+  const key = `${LEVEL_KEY}:${file.name}:${file.size}:${file.lastModified}:${video ? 'v' : 'a'}`;
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (saved) return { db: saved.db ?? NaN, env: saved.env };
+  } catch { /* measured again */ }
+  const out = { db: NaN };
+  if (file.size > LEVEL_SIZE) return out;
   try {
     // decoded at a low rate: plenty for loudness, and a long video stays small
     const ctx = new OfflineAudioContext(2, 1, 16000);
-    const m = measure(await ctx.decodeAudioData(await file.arrayBuffer()));
-    if (m) db = Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, LEVEL_DB - m.loud));
-    // a boost may not push the peaks over the ceiling
-    if (m && db > 0) db = Math.max(0, Math.min(db, LEVEL_PEAK - m.peak));
+    const w = windows(await ctx.decodeAudioData(await file.arrayBuffer()));
+    out.db = wholeGain(w);
+    if (video) out.env = gainCurve(w) ?? undefined;
   } catch { /* no sound in it, or not decodable */ }
-  try { localStorage.setItem(key, String(db)); } catch { /* storage full: measured again next time */ }
-  return db;
+  try {
+    localStorage.setItem(key, JSON.stringify({ db: Number.isNaN(out.db) ? null : out.db, env: out.env }));
+  } catch { /* storage full: measured again next time */ }
+  return out;
 }
 
 // start measuring a source's file (one at a time); safe to call again
@@ -1088,10 +1161,10 @@ function levelOf(s) {
   if (!s?.src || !isFileType(s) || levelJobs.has(s.src)) return;
   const dir = cur.dir;
   const job = levelQueue.then(async () => {
-    let db = NaN;
-    try { db = await levelOfFile(await fileAt(dir, s.src)); } catch { /* file missing */ }
+    let lv = { db: NaN };
+    try { lv = await levelOfFile(await fileAt(dir, s.src), s.type === 'video'); } catch { /* file missing */ }
     if (cur?.dir !== dir) return;
-    levels.set(s.src, db);
+    levels.set(s.src, lv);
     applyLevels(s.src);
     if (editSrc()?.src === s.src) renderInsp();
   });
@@ -1106,7 +1179,7 @@ const levelAll = () => allShots().flatMap(sh => sh.sources).forEach(levelOf);
 function applyLevels(src) {
   for (const m of stages.live?.el.querySelectorAll('video, audio') ?? []) {
     if (!m._lvl || (src && srcOf(m)?.src !== src)) continue;
-    ramp(m._lvl, null, levelGain(m), 0.3);
+    ramp(m._lvl, null, 10 ** (levelDb(m, (m.currentTime || 0) + LEVEL_AHEAD) / 20), 0.3);
   }
 }
 
@@ -1123,6 +1196,21 @@ const toggleLevel = guard(async () => {
   levelAll();
   await save();
 });
+
+// what the inspector says about a file
+function levelText(s) {
+  if (!levelOn()) return '';
+  const lv = levels.get(s.src);
+  if (!lv) return 'กำลังวัดระดับเสียง…';
+  const sign = x => `${x > 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`;
+  if (lv.env) {
+    const lo = Math.min(...lv.env);
+    const hi = Math.max(...lv.env);
+    return `ปรับเสียงตลอดทั้งวิดีโอ ${sign(lo)} ถึง ${sign(hi)} dB`;
+  }
+  if (Number.isNaN(lv.db)) return 'ไม่ได้วัดระดับเสียง';
+  return lv.db ? `ปรับเสียง ${sign(lv.db)} dB` : 'ระดับเสียงพอดีแล้ว';
+}
 
 function toggleDuck() {
   if (!cur) return;
@@ -1181,6 +1269,7 @@ function meterElement(m, bus) {
   // files only: a microphone keeps its level when the music is lowered
   m._duck = new GainNode(ctx, { gain: duck ? DUCK : 1 });
   m._lvl = new GainNode(ctx, { gain: levelGain(m) });
+  if (m.tagName === 'VIDEO') levelFollow(m);
   m._an.connect(m._gain).connect(m._duck).connect(m._lvl).connect(bus);
   // with a gain to fade, a looping file loops by hand so it can fade out and back in
   if (m._loop) m.loop = false;
@@ -2504,8 +2593,7 @@ function renderInspBody() {
     for (const k of ['trimIn', 'trimOut']) if (document.activeElement !== $(k)) $(k).value = s[k] ?? 0;
     const len = lenOf(s);
     $('trimLen').textContent = Number.isFinite(len) ? `เหลือ ${fmtDur(len)}` : '';
-    const lv = levels.get(s.src);
-    $('lvlInfo').textContent = !levelOn() ? '' : lv === undefined ? 'กำลังวัดระดับเสียง…' : Number.isNaN(lv) ? 'ไม่ได้วัดระดับเสียง' : lv ? `ปรับเสียง ${lv > 0 ? '+' : '−'}${Math.abs(lv).toFixed(1)} dB` : 'ระดับเสียงพอดีแล้ว';
+    $('lvlInfo').textContent = levelText(s);
   }
   $('noGeom').hidden = !s || vis || loopable;
   $('srcName').disabled = !s;
