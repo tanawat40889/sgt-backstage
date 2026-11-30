@@ -165,10 +165,7 @@ function normalize(data) {
     });
   }
   while (data.layers.length > LAYERS && !data.layers.at(-1).shots.length) data.layers.pop();
-  // the project-wide "equal loudness" switch became two checkboxes on every file
-  if (data.level === false) {
-    for (const l of data.layers) for (const sh of l.shots) for (const s of sh.sources) Object.assign(s, { level: false, flat: false });
-  }
+  // a project-wide "equal loudness" switch once lived here; the checkboxes are per file now
   delete data.level;
   data.version = 2;
   data.app = APP_IDS[0];
@@ -1038,11 +1035,10 @@ const levels = new Map();
 const levelJobs = new Map();
 let levelQueue = Promise.resolve();
 
-// both on unless a source says otherwise: level = every file at the same loudness,
-// flat = the quiet and loud parts of one video at the same loudness
-const levelAcross = s => s?.level !== false;
-// a song keeps its own dynamics unless asked: it is on only when ticked
-const levelWithin = s => (s?.type === 'video' ? s.flat !== false : s?.type === 'audio' && s.flat === true);
+// both off unless ticked: level = every file at the same loudness,
+// flat = the quiet and loud parts of one file at the same loudness
+const levelAcross = s => s?.level === true;
+const levelWithin = s => (s?.type === 'video' || s?.type === 'audio') && s.flat === true;
 const dbOf = x => 10 * Math.log10(x || 1e-12);
 const clampDb = x => Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, x));
 
@@ -1198,10 +1194,8 @@ function applyLevels(src) {
 for (const [id, key] of [['lvlAcross', 'level'], ['lvlWithin', 'flat']]) {
   $(id).onchange = guard(async () => {
     const s = editSrc();
-    // on by default, except the flat option of a song, which is off by default
-    const dflt = key === 'flat' && s.type === 'audio' ? false : true;
-    if ($(id).checked === dflt) delete s[key];
-    else s[key] = $(id).checked;
+    if ($(id).checked) s[key] = true;
+    else delete s[key];
     applyLevels(s.src);
     await save();
     renderInsp();
