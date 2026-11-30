@@ -83,6 +83,7 @@
         <button class="trans active" data-t="cut">Cut</button>
         <button class="trans" data-t="smooth">Fade</button>
       </div>
+      <button id="levelBtn" class="on" title="ปรับเสียงเพลงและวิดีโอทุกไฟล์ให้ดังเท่าๆ กันอัตโนมัติ (วัดจากไฟล์ ไฟล์จริงไม่ถูกแก้) กดอีกครั้งเพื่อปิด">เสียงเท่ากัน</button>
       <button id="duckBtn" title="ลดเสียงเพลง / วิดีโอบน Live เหลือ 20% เช่นตอนพิธีกรพูด กดอีกครั้งเพื่อกลับมาดังเท่าเดิม (D)">ลดเสียง</button>
       <button id="blackBtn" title="จอ Output เป็นสีดำและค่อยๆ ปิดเสียง กดอีกครั้งเพื่อกลับมา (B)">จอดำ</button>
     </div>
@@ -171,6 +172,7 @@
             <label>ตัดท้าย<input id="trimOut" type="number" min="0" step="0.5">วิ</label>
             <span id="trimLen" class="dim"></span>
           </div>
+          <span id="lvlInfo" class="dim"></span>
           <span id="noGeom" class="dim" hidden>source เสียง ไม่มีการตั้งค่าตำแหน่ง</span>
           <div class="line opt">
             <button id="geomBtn" hidden title="ตำแหน่ง ขนาด crop ขอบจาง และมุมโค้งของ source นี้">ปรับภาพ ▾</button>
