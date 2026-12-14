@@ -61,3 +61,31 @@ IndexedDB `sgtobs` (recent folder handles), the room key and channel names, the 
 - Make test media in the page: PNGs from a canvas, WAV bytes by hand, a PDF by hand. Delete the test folder and its recent-list entry afterwards.
 - The preview tab is usually hidden: `requestAnimationFrame` and `ResizeObserver` may not run, and screenshots can show a stale frame. Measure the DOM rather than trusting a screenshot.
 - The preview browser caches `index.html` aggressively. After editing, run `fetch(f, { cache: 'reload' })` for `./` and each changed file, then navigate again.
+
+## Project context (added 2026-12-14)
+
+- Audience: operators running projector shows. Goal: free public web version.
+- Status: `main` clean. Last deployed commit `1a53ff7` (2026-11-30). Feature history since 2026-11-25 is in `git log`.
+- Recent changes (newest first):
+  - `1a53ff7`, `2de0e72`: two loudness checkboxes ("ทุกไฟล์ดังเท่ากัน" across files, "เท่ากันตลอดไฟล์" within a file). Both start unticked. Files that relied on the old ticked default come back unticked after refresh; users must re-tick.
+  - `3039452` to `25c0b08`: per-file loudness leveling, then within-file gain per half second.
+  - `9830ea1`: scene editing controls moved to a side panel right of the scenes. Time bar open by default.
+  - `6c53195`: selected scene keeps green or red frame on hover. Computer kept awake while app is visible (`keepAwake()`, Wake Lock API).
+  - `cdc6149`: looping song fades out before restart and fades back in.
+  - `6de53db`: trim start and end of a song or video, two separate values in seconds.
+  - `615f855`, `6e0ab44`: ducking ("ลดเสียง", D key, remote) lowers music to 20% (`DUCK = 0.2`), after trying 50% and 35%.
+  - `f8c5aed`: blackout (B key, remote), undo and redo, scene notes on Preview, Live and remote.
+  - `de18b1f`: fullscreen button top right of the Output window. `0f6d532`: Output always opens at a fresh address.
+  - `6ba1fa9`: one folder picker at a time, with a message if one is already open. Fixes the `showDirectoryPicker` "already active" error.
+- Decisions (why):
+  - Loudness leveling is opt-in and off by default. Music has intentional quiet and loud passages; leveling the whole file flattens them.
+  - Output window URL bar cannot be hidden from the page (browser chrome). Fullscreen button is the workaround.
+- UI spec from owner (2026-10-12), keep when changing UI:
+  - Layers are shown as 1, 2, 3. The word "Layer" is not shown.
+  - Scene shortcuts: one layer may not reuse a shortcut. Different layers may share one.
+  - Scene tiles show abbreviations (for example `s1`), not thumbnails.
+- Open and untested:
+  - Playlist crossfade with loudness leveling: only a single file was tested. Test with a real playlist.
+- Known issues:
+  - Control page can be cached up to 10 min after deploy. Hard refresh (⌘⇧R) forces the new copy.
+  - Output window always shows the browser URL bar.
