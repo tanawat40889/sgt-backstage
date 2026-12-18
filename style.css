@@ -225,6 +225,11 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 #tpPick { font: inherit; font-weight: 600; max-width: 220px; color: var(--text); background: var(--surface-2); border: 1px solid #262626; border-radius: 6px; padding: 3px 6px; }
 #tpName { max-width: 200px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #transport .num { font-variant-numeric: tabular-nums; color: var(--text-dim); }
+#tpSide { display: flex; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+#tpSide button { font-size: 11px; font-weight: 600; padding: 2px 9px; background: none; border-color: transparent; border-radius: 6px; color: var(--text-dim); }
+#tpSide button:hover { background: none; color: var(--text); }
+#tpSide button.active, #tpSide button.active:hover { background: var(--accent); color: #fff; }
+#tpLeft.soon { color: var(--live); font-weight: 700; }
 #tpMode { font-size: 10px; font-weight: 700; letter-spacing: .1em; padding: 2px 6px; border-radius: 4px; }
 #tpMode:empty { display: none; }
 #tpMode.live { color: #fff; background: var(--live); }

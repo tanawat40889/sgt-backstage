@@ -21,9 +21,11 @@ const STREAMED = ['camera', 'mic', 'screen'];
 const DEV_KIND = { camera: 'videoinput', mic: 'audioinput' };
 
 const LAYERS = 3;
-const SMOOTH_MS = 500;
-// with Smooth, sound fades this long: music cut in half a second still sounds like a cut
-const AUDIO_FADE_MS = 1500;
+// Fade: picture and sound cross over this long, eased at both ends so the change does not jerk
+const FADE_MS = 2000;
+// blackout is quicker than a Fade; its sound takes a little longer than its picture
+const BLACK_MS = 500;
+const BLACK_SOUND_MS = 1500;
 
 const $ = id => document.getElementById(id);
 
@@ -32,7 +34,8 @@ let cur = null;
 // shot id selected per layer (null = clear layer)
 let sel = { pv: [], live: [] };
 let stages = {};
-let trans = 'cut';
+// Fade by default; a Cut has to be picked on purpose
+let trans = 'smooth';
 // shot open in the inspector: { shotId, srcId }
 let edit = null;
 // projector window, null when closed
@@ -914,7 +917,7 @@ function setStage(st, ids, ms, mode) {
       // layer 1 is on top
       node.style.zIndex = ids.length - i;
       node.style.setProperty('--i', i);
-      node.style.transition = `opacity ${ms}ms`;
+      node.style.transition = `opacity ${ms}ms ease-in-out`;
       node.style.opacity = ms ? 0 : 1;
       st.el.append(node);
       for (const m of node.querySelectorAll('video:not([data-hold]), audio:not([data-pl])')) tryPlay(m);
@@ -922,20 +925,20 @@ function setStage(st, ids, ms, mode) {
       if (ms) {
         node.offsetWidth;
         node.style.opacity = 1;
-        fadeBus(node, 0, 1, AUDIO_FADE_MS);
+        fadeBus(node, 0, 1, ms);
       }
     }
     if (old) {
-      old.style.transition = `opacity ${ms}ms`;
+      old.style.transition = `opacity ${ms}ms ease-in-out`;
       old.style.opacity = 0;
       // the countdown should already follow the incoming shot
       old.dataset.out = 1;
-      if (ms) fadeBus(old, null, 0, AUDIO_FADE_MS);
+      if (ms) fadeBus(old, null, 0, ms);
       // an outgoing shot with sound stays (invisible) until its fade-out is done
       setTimeout(() => {
         dropAudio(old);
         old.remove();
-      }, ms && old._bus ? Math.max(ms, AUDIO_FADE_MS) : ms);
+      }, ms);
     }
   });
 }
@@ -973,7 +976,7 @@ function go() {
   if (!cur) return;
   actx?.resume();
   sel.live = [...sel.pv];
-  pushLive(trans === 'smooth' ? SMOOTH_MS : 0);
+  pushLive(trans === 'smooth' ? FADE_MS : 0);
   // a GO from the remote, after a refresh that reopened the project by itself, may come
   // before anyone has clicked this page, and then the browser keeps the sound off
   setTimeout(() => { if (actx && actx.state !== 'running') showUnmute(); }, 400);
@@ -989,21 +992,22 @@ let black = false;
 
 function setBlack(on) {
   black = on;
-  const ms = SMOOTH_MS;
   const out = stages.out?.el;
   if (out) {
-    out.style.transition = `opacity ${ms}ms`;
+    out.style.transition = `opacity ${BLACK_MS}ms`;
     out.style.opacity = on ? 0 : 1;
   }
   $('liveStage').classList.toggle('black', on);
   $('blackBtn').classList.toggle('on', on);
   $('blackBtn').textContent = on ? 'กลับมา' : 'จอดำ';
-  if (master) ramp(master, null, on ? 0 : 1, AUDIO_FADE_MS / 1000);
+  if (master) ramp(master, null, on ? 0 : 1, BLACK_SOUND_MS / 1000);
 }
 
 /* ---------- lower the music (someone is about to speak) ---------- */
 
 const DUCK = 0.2;
+// the music eases down over this long rather than jumping
+const DUCK_MS = 1500;
 let duck = false;
 
 function setDuck(on) {
@@ -1011,7 +1015,7 @@ function setDuck(on) {
   $('duckBtn').classList.toggle('on', on);
   $('duckBtn').textContent = on ? 'เสียงปกติ' : 'ลดเสียง';
   for (const m of stages.live?.el.querySelectorAll('video, audio') ?? []) {
-    if (m._duck) ramp(m._duck, null, on ? DUCK : 1, AUDIO_FADE_MS / 1000);
+    if (m._duck) ramp(m._duck, null, on ? DUCK : 1, DUCK_MS / 1000);
   }
 }
 
@@ -1303,10 +1307,9 @@ const LOOP_FADE = 2;
 const loopFade = m => Math.min(LOOP_FADE, (endOf(m) - (m._in ?? 0)) / 4 || 0);
 
 // an S-shaped fade: a straight ramp sounds like it drops away too soon
-function smoothRamp(gainNode, to, sec) {
+function sCurve(gainNode, from, to, sec) {
   const g = gainNode.gain;
   const t = actx.currentTime;
-  const from = g.value;
   g.cancelScheduledValues(t);
   if (!(sec > 0.05)) return g.setValueAtTime(to, t);
   const c = new Float32Array(64);
@@ -1314,9 +1317,13 @@ function smoothRamp(gainNode, to, sec) {
   g.setValueCurveAtTime(c, t, sec);
 }
 
+function smoothRamp(gainNode, to, sec) {
+  sCurve(gainNode, gainNode.gain.value, to, sec);
+}
+
 // fade all sound of a live shot node; from null = from wherever it is now
 function fadeBus(node, from, to, ms) {
-  if (node._bus) ramp(node._bus, from, to, ms / 1000);
+  if (node._bus) sCurve(node._bus, from ?? node._bus.gain.value, to, ms / 1000);
 }
 
 // play tracks in order, overlapping each change by `cross` seconds (0 = back to back);
@@ -1966,7 +1973,7 @@ function countdownTick() {
   const msg = {
     d: best && { ...best, teams },
     // where the seek bar stands, for the remote's copy of it
-    p: tp && { mode: tp.mode, sid: tp.s.id, name: tp.s.name, pos: tpPos(), dur: tp.dur },
+    p: tp && { mode: tp.mode, sid: tp.s.id, name: tp.s.name, pos: tpPos(), dur: tp.dur, end: tp.end },
   };
   cdChan.postMessage(msg);
   for (const c of conns) if (c.open) c.send(msg);
@@ -2164,39 +2171,58 @@ function durOf(s) {
 
 const tpPos = () => (tp.mode === 'live' ? tp.m.currentTime : starts.get(tp.s.id) ?? trimIn(tp.s));
 
-// The selected shot wins, so a song can be lined up before it goes live;
-// with no file in the selected shot, the bar follows whatever is playing on Live.
-// { shotId, sid }: which file the bar is on, when the selected scene has several
-// (a video and its music, say). null = decide automatically.
+// { shotId, sid }: which file the bar is on, when the scene it follows has several
+// (a video and its music, say). null = the first file.
 let tpPick = null;
 
+// which stage the bar follows: 'pv' = the scene in the inspector (its start is set here before GO),
+// 'live' = what is playing on Live. Remembered, so it stays where the operator left it.
+const TP_KEY = 'sgtbs-bar';
+let tpOn = localStorage.getItem(TP_KEY) === 'pv' ? 'pv' : 'live';
+
+function setBar(on) {
+  tpOn = on;
+  localStorage.setItem(TP_KEY, on);
+  paintBar();
+  countdownTick();
+}
+
+function paintBar() {
+  for (const b of $('tpSide').children) b.classList.toggle('active', b.dataset.b === tpOn);
+}
+
 function pickFile(sid) {
-  const shot = editShot();
+  // the list holds the files of the scene in the inspector, or of the scene on Live
+  const shot = tpOn === 'live' ? allShots().find(sh => sh.sources.some(s => s.id === sid)) : editShot();
   if (!shot?.sources.some(s => s.id === sid)) return;
   tpPick = { shotId: shot.id, sid };
   countdownTick();
 }
 
 function transportTarget(liveBest) {
+  return tpOn === 'live' ? liveTarget(liveBest) : previewTarget();
+}
+
+// Preview: the file of the scene in the inspector
+function previewTarget() {
   const shot = editShot();
-  const files = shot?.sources.filter(x => (x.type === 'audio' || x.type === 'video') && urls.has(x.src)) ?? [];
-  if (files.length) {
-    // a choice only holds while its scene stays selected and still has that file
-    if (tpPick && (tpPick.shotId !== shot.id || !files.some(f => f.id === tpPick.sid))) tpPick = null;
-    const mine = [...(stages.live?.el.querySelectorAll('video[src], audio[src]') ?? [])]
-      .filter(m => m.dataset.shot === shot.id && !m.closest('[data-out]'));
-    if (!mine.length) {
-      const s = files.find(f => f.id === tpPick?.sid) ?? files[0];
-      return { mode: 'pv', s, dur: durOf(s), files };
-    }
-    // on Live: the chosen file, else the track that is playing, else the last one to finish
-    const m = (tpPick && mine.find(x => x.dataset.sid === tpPick.sid))
-      ?? mine.findLast(x => !x.paused) ?? mine.findLast(isDone);
-    return m && srcOf(m) ? { mode: 'live', m, s: srcOf(m), dur: m.duration, files } : null;
-  }
-  return liveBest && srcOf(liveBest)
-    ? { mode: 'live', m: liveBest, s: srcOf(liveBest), dur: liveBest.duration, files: [] }
-    : null;
+  const files = shot?.sources.filter(isFile) ?? [];
+  if (!files.length) return null;
+  // a choice only holds while its scene stays selected and still has that file
+  if (tpPick && (tpPick.shotId !== shot.id || !files.some(f => f.id === tpPick.sid))) tpPick = null;
+  const s = files.find(f => f.id === tpPick?.sid) ?? files[0];
+  return { mode: 'pv', s, dur: durOf(s), end: durOf(s) - trimOut(s), files };
+}
+
+// Live: the chosen file, else the one playing with the most time left (liveBest), else the last to finish
+function liveTarget(liveBest) {
+  const on = [...(stages.live?.el.querySelectorAll('video[src], audio[src]') ?? [])]
+    .filter(m => !m.closest('[data-out]') && srcOf(m));
+  const m = (tpPick && on.find(x => x.dataset.sid === tpPick.sid)) || liveBest || on.findLast(isDone);
+  if (!m) return null;
+  // the other files of the same scene go in the list, as they do on Preview
+  const files = on.filter(x => x.dataset.shot === m.dataset.shot).map(srcOf);
+  return { mode: 'live', m, s: srcOf(m), dur: m.duration, end: endOf(m), files };
 }
 
 function transportTick(liveBest) {
@@ -2213,7 +2239,7 @@ function transportTick(liveBest) {
   $('tpSeek').disabled = $('bmAdd').disabled = !tp;
   $('tpMode').textContent = tp ? (tp.mode === 'live' ? 'LIVE' : 'PREVIEW') : '';
   $('tpMode').className = tp?.mode ?? '';
-  $('tpName').textContent = tp ? tp.s.name : 'เลือก scene ที่มีเพลง / วิดีโอ';
+  $('tpName').textContent = tp ? tp.s.name : tpOn === 'live' ? 'ยังไม่มีเพลง / วิดีโอบน Live' : 'เลือก scene ที่มีเพลง / วิดีโอ';
   // several files in the scene: the name becomes a list to choose which one the bar moves
   const files = tp?.files ?? [];
   const many = files.length > 1;
@@ -2226,7 +2252,10 @@ function transportTick(liveBest) {
   $('tpName').hidden = many;
   if (many && document.activeElement !== $('tpPick')) $('tpPick').value = tp.s.id;
   $('tpPos').textContent = tp ? fmtPos(tpPos()) : '';
-  $('tpLeft').textContent = tp ? `−${fmtTime(tp.dur - tpPos())}` : '';
+  // counts down to where the file really stops, so a trimmed tail is not counted
+  const left = tp ? tp.end - tpPos() : 0;
+  $('tpLeft').textContent = tp ? `−${fmtTime(left)}` : '';
+  $('tpLeft').classList.toggle('soon', tp?.mode === 'live' && left <= 10);
   if (!tp) return;
   $('tpSeek').max = tp.dur;
   if (!tpDrag) $('tpSeek').value = tpPos();
@@ -2299,7 +2328,7 @@ function seekTo(t) {
   if (!tp) return;
   // stay inside the trimmed part, and stop just short of its end, or the track would
   // count as finished at once
-  t = Math.max(trimIn(tp.s), Math.min(t, tp.dur - trimOut(tp.s) - 0.1));
+  t = Math.max(trimIn(tp.s), Math.min(t, tp.end - 0.1));
   if (tp.mode === 'pv') {
     starts.set(tp.s.id, t);
     // show the frame it will start on
@@ -3057,6 +3086,11 @@ $('tpPick').onchange = () => {
   pickFile($('tpPick').value);
   $('tpPick').blur();
 };
+for (const b of $('tpSide').children) b.onclick = () => {
+  setBar(b.dataset.b);
+  b.blur();
+};
+paintBar();
 // the bar starts open (see #transport in index.html)
 $('tpToggle').onclick = () => {
   const open = $('transport').hidden;

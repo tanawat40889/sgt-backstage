@@ -80,8 +80,8 @@
     <div id="takeCol">
       <button id="goBtn" title="ส่ง Preview ขึ้น Live (Space / Enter)">GO</button>
       <div id="transSeg" title="วิธีเปลี่ยนภาพเมื่อกด GO">
-        <button class="trans active" data-t="cut">Cut</button>
-        <button class="trans" data-t="smooth">Fade</button>
+        <button class="trans" data-t="cut">Cut</button>
+        <button class="trans active" data-t="smooth">Fade</button>
       </div>
       <button id="duckBtn" title="ลดเสียงเพลง / วิดีโอบน Live เหลือ 20% เช่นตอนพิธีกรพูด กดอีกครั้งเพื่อกลับมาดังเท่าเดิม (D)">ลดเสียง</button>
       <button id="blackBtn" title="จอ Output เป็นสีดำและค่อยๆ ปิดเสียง กดอีกครั้งเพื่อกลับมา (B)">จอดำ</button>
@@ -98,6 +98,9 @@
   </section>
 
   <div id="transport" class="off">
+    <div id="tpSide" title="แถบเวลาตามเพลง / วิดีโอของอันไหน: Preview = scene ที่เลือกในช่องแก้ไข (ตั้งจุดเริ่มก่อนกด GO) · Live = ที่กำลังเล่นบนจอ Live">
+      <button data-b="pv">Preview</button><button data-b="live">Live</button>
+    </div>
     <span id="tpMode"></span>
     <span id="tpName"></span>
     <select id="tpPick" hidden title="scene นี้มีหลายไฟล์: เลือกว่าแถบเวลาจะเลื่อนไฟล์ไหน"></select>

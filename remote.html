@@ -345,7 +345,8 @@ function showSeek(p) {
   $('tpSeek').max = p.dur;
   if (!dragging) $('tpSeek').value = p.pos;
   const at = dragging ? Number($('tpSeek').value) : p.pos;
-  $('tpTime').textContent = `${fmt(Math.floor(at))} / −${fmt(p.dur - at)}`;
+  // counts to the trimmed end, the same as the control page's bar
+  $('tpTime').textContent = `${fmt(Math.floor(at))} / −${fmt((p.end ?? p.dur) - at)}`;
 }
 
 // length of the file on the bar; the scale and bookmark ticks are laid out against it
