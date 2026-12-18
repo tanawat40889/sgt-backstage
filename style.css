@@ -328,7 +328,8 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   background: rgba(0,0,0,.25);
   border-right: 1px solid var(--border);
 }
-.bin { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; overflow-x: auto; }
+/* position: relative, so the drop marker can sit in the gap between two scenes */
+.bin { position: relative; flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; overflow-x: auto; }
 
 /* every tile is the same size, whatever its name or picture */
 .shot { position: relative; flex: 0 0 76px; width: 76px; min-width: 0; cursor: pointer; text-align: center; }
@@ -391,6 +392,10 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 
 .addShot { flex: 0 0 76px; height: 58px; font-size: 22px; font-weight: 400; color: var(--text-dim); background: transparent; border: 1px dashed #333333; border-radius: 7px; padding: 0; }
 .addShot:hover { color: #fff; background: var(--accent-soft); border-color: var(--accent); }
+/* the scene being carried stays in its place, faded, so the gap it leaves is clear */
+.shot.dragging { opacity: .35; }
+/* absolute, so showing it never moves the scenes around it */
+.dropMark { position: absolute; top: 7px; bottom: 7px; width: 3px; border-radius: 2px; background: var(--accent-2); box-shadow: 0 0 10px var(--accent); pointer-events: none; }
 
 /* ---------- project: inspector (side panel, right of the scenes) ---------- */
 /* the scenes and the panel share one row of fixed height: neither moves the screens above */

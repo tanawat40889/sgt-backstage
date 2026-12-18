@@ -1584,6 +1584,10 @@ function shotTile(i, shot) {
 
   if (shot) {
     t.ondblclick = renameShot;
+    // dragged along its row to reorder, or onto another layer's row to move it there
+    t.draggable = true;
+    t.ondragstart = e => sceneDragStart(e, t, i, shot);
+    t.ondragend = sceneDragEnd;
     const rm = el('button', 'rm', '×');
     rm.title = 'ลบ scene';
     rm.onclick = guard(async e => {
@@ -1603,10 +1607,110 @@ function renderLayers() {
     add.title = 'เพิ่ม scene';
     add.onclick = guard(() => openAddMenu(add, def => addShot(i, def), true));
     bin.append(shotTile(i, null), ...l.shots.map(s => shotTile(i, s)), add);
+    bin.ondragover = e => sceneDragOver(e, bin, i);
+    bin.ondragleave = e => { if (!bin.contains(e.relatedTarget)) bin.querySelector('.dropMark')?.remove(); };
+    bin.ondrop = e => sceneDrop(e, bin, i);
     row.append(el('div', 'layerName', i + 1), bin);
     return row;
   }));
   mark();
+}
+
+/* ---------- drag scenes: reorder within a layer, or move to another layer ---------- */
+
+// the scene being dragged: { id, from } (layer index), null when no drag is on
+let moving = null;
+
+function sceneDragStart(e, t, i, shot) {
+  moving = { id: shot.id, from: i };
+  e.dataTransfer.effectAllowed = 'move';
+  // Firefox will not start a drag without some data in it
+  e.dataTransfer.setData('text/plain', shot.id);
+  t.classList.add('dragging');
+}
+
+function sceneDragEnd() {
+  moving = null;
+  document.querySelector('.shot.dragging')?.classList.remove('dragging');
+  for (const m of document.querySelectorAll('.dropMark')) m.remove();
+}
+
+// how many of the row's other scenes sit left of the pointer: the index the scene lands at
+// (the dragged scene is left out, so the index means the same whether it stays or moves)
+const sceneTiles = bin => [...bin.querySelectorAll('.shot:not(.none):not(.dragging)')];
+
+function sceneDropIndex(bin, x) {
+  const k = sceneTiles(bin).findIndex(t => {
+    const r = t.getBoundingClientRect();
+    return x < r.left + r.width / 2;
+  });
+  return k < 0 ? sceneTiles(bin).length : k;
+}
+
+// a thin bar in the gap where the scene will land; absolute, so the rows keep their height
+function sceneDropMark(bin, k) {
+  const tiles = sceneTiles(bin);
+  let m = bin.querySelector('.dropMark');
+  if (!m) bin.append(m = el('i', 'dropMark'));
+  const before = tiles[k];
+  const last = tiles.at(-1);
+  m.style.left = before ? `${before.offsetLeft - 5}px` : last ? `${last.offsetLeft + last.offsetWidth + 4}px` : '8px';
+}
+
+function sceneDragOver(e, bin, i) {
+  if (!moving) return;
+  // a scene on Live cannot leave its layer, so the row says no to it; the reason is said once,
+  // not on every move of the pointer
+  if (i !== moving.from && sel.live[moving.from] === moving.id) {
+    e.dataTransfer.dropEffect = 'none';
+    if (!moving.told) {
+      moving.told = true;
+      toast('scene นี้กำลังอยู่บน Live ย้ายไปชั้นอื่นไม่ได้', true);
+    }
+    return;
+  }
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  sceneDropMark(bin, sceneDropIndex(bin, e.clientX));
+}
+
+function sceneDrop(e, bin, i) {
+  if (!moving) return;
+  e.preventDefault();
+  const { id, from } = moving;
+  const k = sceneDropIndex(bin, e.clientX);
+  sceneDragEnd();
+  moveShot(from, id, i, k);
+}
+
+// lands the scene at index k of layer `to`; a scene that changes layer leaves Preview, and
+// keeps its shortcut only if the new layer does not use that key already
+async function moveShot(from, id, to, k) {
+  const src = cur.data.layers[from].shots;
+  const shot = src.find(s => s.id === id);
+  if (!shot) return;
+  if (from !== to && sel.live[from] === id) {
+    toast('scene นี้กำลังอยู่บน Live ย้ายไปชั้นอื่นไม่ได้', true);
+    return;
+  }
+  // dropped back where it was
+  if (from === to && src.indexOf(shot) === k) return;
+  const dst = cur.data.layers[to].shots;
+  src.splice(src.indexOf(shot), 1);
+  dst.splice(k, 0, shot);
+  if (from !== to) {
+    if (sel.pv[from] === id) {
+      sel.pv[from] = null;
+      setStage(stages.pv, sel.pv, 0, 'pv');
+    }
+    const l = cur.data.layers[to];
+    if (shot.hotkey && (l.clearHotkey === shot.hotkey || dst.some(s => s !== shot && s.hotkey === shot.hotkey))) {
+      toast(`ชั้นนี้ใช้ ${keyLabel(shot.hotkey)} อยู่แล้ว scene นี้จึงย้ายไปโดยไม่มี shortcut`);
+      delete shot.hotkey;
+    }
+  }
+  await save();
+  renderLayers();
 }
 
 // highlight which shot of each layer is in preview / live / the inspector
