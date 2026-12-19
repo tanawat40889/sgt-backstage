@@ -328,7 +328,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   background: rgba(0,0,0,.25);
   border-right: 1px solid var(--border);
 }
-/* position: relative, so the drop marker can sit in the gap between two scenes */
+/* position: relative, so a scene's place in the row can be measured from the row's edge */
 .bin { position: relative; flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; overflow-x: auto; }
 
 /* every tile is the same size, whatever its name or picture */
@@ -392,10 +392,20 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 
 .addShot { flex: 0 0 76px; height: 58px; font-size: 22px; font-weight: 400; color: var(--text-dim); background: transparent; border: 1px dashed #333333; border-radius: 7px; padding: 0; }
 .addShot:hover { color: #fff; background: var(--accent-soft); border-color: var(--accent); }
-/* the scene being carried stays in its place, faded, so the gap it leaves is clear */
-.shot.dragging { opacity: .35; }
-/* absolute, so showing it never moves the scenes around it */
-.dropMark { position: absolute; top: 7px; bottom: 7px; width: 3px; border-radius: 2px; background: var(--accent-2); box-shadow: 0 0 10px var(--accent); pointer-events: none; }
+/* ---------- project: drag a scene ---------- */
+/* the card being carried leaves its place; the scenes close the gap, and the slot opens elsewhere */
+.shot.dragging { display: none; }
+/* where the scene lands: a card-sized, dashed place that the scenes around it move aside for */
+.shot.slot { pointer-events: none; }
+.shot.slot .thumb { border: 2px dashed var(--accent-2); background: var(--accent-soft); box-shadow: none; }
+.shot.slot .abbr { opacity: .5; }
+.shot.slot .name { color: var(--accent-2); }
+/* the picture that follows the pointer: a copy of the card, lifted and tilted */
+.shot.ghost { position: fixed; top: 0; left: 0; z-index: -1; pointer-events: none; transform: rotate(-4deg); }
+.shot.ghost .thumb { border-color: var(--accent-2); box-shadow: 0 14px 28px rgba(0,0,0,.55); }
+/* the row the scene is over: outlined in teal where it may land, in red where it may not */
+.layer.dropOn { box-shadow: inset 0 0 0 2px var(--accent-2); }
+.layer.dropNo { box-shadow: inset 0 0 0 2px var(--live); cursor: not-allowed; }
 
 /* ---------- project: inspector (side panel, right of the scenes) ---------- */
 /* the scenes and the panel share one row of fixed height: neither moves the screens above */

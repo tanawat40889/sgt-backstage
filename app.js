@@ -1587,7 +1587,7 @@ function shotTile(i, shot) {
     // dragged along its row to reorder, or onto another layer's row to move it there
     t.draggable = true;
     t.ondragstart = e => sceneDragStart(e, t, i, shot);
-    t.ondragend = sceneDragEnd;
+    t.ondragend = () => sceneDragEnd(true);
     const rm = el('button', 'rm', '×');
     rm.title = 'ลบ scene';
     rm.onclick = guard(async e => {
@@ -1607,8 +1607,11 @@ function renderLayers() {
     add.title = 'เพิ่ม scene';
     add.onclick = guard(() => openAddMenu(add, def => addShot(i, def), true));
     bin.append(shotTile(i, null), ...l.shots.map(s => shotTile(i, s)), add);
+    // dragenter too: when a card slides out from under the pointer, the browser enters this row
+    // again and must be told at once that it takes the drop, or the drop is refused
+    bin.ondragenter = e => sceneDragOver(e, bin, i);
     bin.ondragover = e => sceneDragOver(e, bin, i);
-    bin.ondragleave = e => { if (!bin.contains(e.relatedTarget)) bin.querySelector('.dropMark')?.remove(); };
+    bin.ondragleave = e => sceneDragLeave(e, bin);
     bin.ondrop = e => sceneDrop(e, bin, i);
     row.append(el('div', 'layerName', i + 1), bin);
     return row;
@@ -1618,43 +1621,114 @@ function renderLayers() {
 
 /* ---------- drag scenes: reorder within a layer, or move to another layer ---------- */
 
-// the scene being dragged: { id, from } (layer index), null when no drag is on
+// the scene being carried: { id, shot, from, k, told }. k is the index it would land at in the
+// row the pointer is over; told = the Live refusal has been said once for this drag
 let moving = null;
+// the card-sized gap that shows where the scene lands; at most one, in whichever row it is
+let slotEl = null;
 
 function sceneDragStart(e, t, i, shot) {
-  moving = { id: shot.id, from: i };
+  moving = { id: shot.id, shot, from: i, k: 0, told: false };
   e.dataTransfer.effectAllowed = 'move';
   // Firefox will not start a drag without some data in it
   e.dataTransfer.setData('text/plain', shot.id);
-  t.classList.add('dragging');
-}
-
-function sceneDragEnd() {
-  moving = null;
-  document.querySelector('.shot.dragging')?.classList.remove('dragging');
-  for (const m of document.querySelectorAll('.dropMark')) m.remove();
-}
-
-// how many of the row's other scenes sit left of the pointer: the index the scene lands at
-// (the dragged scene is left out, so the index means the same whether it stays or moves)
-const sceneTiles = bin => [...bin.querySelectorAll('.shot:not(.none):not(.dragging)')];
-
-function sceneDropIndex(bin, x) {
-  const k = sceneTiles(bin).findIndex(t => {
-    const r = t.getBoundingClientRect();
-    return x < r.left + r.width / 2;
+  // the picture that follows the pointer is a copy of the card, lifted and tilted a little
+  const ghost = t.cloneNode(true);
+  ghost.classList.add('ghost');
+  document.body.append(ghost);
+  e.dataTransfer.setDragImage(ghost, 38, 32);
+  setTimeout(() => ghost.remove());
+  // the card leaves its row only after the browser has taken that picture, so the gap opens later
+  setTimeout(() => {
+    if (moving?.id === shot.id) slideCards(t.parentElement, () => t.classList.add('dragging'));
   });
-  return k < 0 ? sceneTiles(bin).length : k;
 }
 
-// a thin bar in the gap where the scene will land; absolute, so the rows keep their height
-function sceneDropMark(bin, k) {
+// ends the drag. `settle` slides the cards back into place; a drop passes false, because the
+// row is about to be rebuilt with the scene in its new place
+function sceneDragEnd(settle) {
+  moving = null;
+  const gone = slotEl;
+  slotEl = null;
+  if (settle && gone?.parentNode) slideCards(gone.parentNode, () => gone.remove());
+  else gone?.remove();
+  const src = document.querySelector('.shot.dragging');
+  if (src) {
+    if (settle) slideCards(src.parentElement, () => src.classList.remove('dragging'));
+    else src.classList.remove('dragging');
+  }
+  for (const row of document.querySelectorAll('.layer.dropOn, .layer.dropNo')) row.classList.remove('dropOn', 'dropNo');
+}
+
+// the scenes of a row, leaving out the one being carried and the gap
+const sceneTiles = bin => [...bin.querySelectorAll('.shot:not(.none):not(.dragging):not(.slot)')];
+
+// the index a pointer lands at in this row: the number of scenes whose middle is left of it.
+// The gap's width is taken back out of the scenes after it, so the answer is the same whether
+// or not the gap is open, and moving the gap cannot move the answer
+function sceneDropIndex(bin, x) {
+  const at = x - bin.getBoundingClientRect().left + bin.scrollLeft;
+  const slot = slotEl?.parentNode === bin ? slotEl : null;
+  const shift = slot ? slot.offsetWidth + (parseFloat(getComputedStyle(bin).columnGap) || 0) : 0;
   const tiles = sceneTiles(bin);
-  let m = bin.querySelector('.dropMark');
-  if (!m) bin.append(m = el('i', 'dropMark'));
-  const before = tiles[k];
-  const last = tiles.at(-1);
-  m.style.left = before ? `${before.offsetLeft - 5}px` : last ? `${last.offsetLeft + last.offsetWidth + 4}px` : '8px';
+  const k = tiles.findIndex(t => {
+    const after = slot && (slot.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return at < t.offsetLeft - (after ? shift : 0) + t.offsetWidth / 2;
+  });
+  return k < 0 ? tiles.length : k;
+}
+
+// the cards in a row glide from where they were to where `change` leaves them, instead of jumping
+function slideCards(bin, change) {
+  const cards = [...bin.children];
+  const before = new Map(cards.map(c => [c, c.getBoundingClientRect().left]));
+  change();
+  for (const c of cards) {
+    c._glide?.cancel();
+    if (!c.isConnected || !c.offsetParent || !before.has(c)) continue;
+    const dx = before.get(c) - c.getBoundingClientRect().left;
+    if (Math.abs(dx) > 0.5) {
+      c._glide = c.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }], { duration: 200, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    }
+  }
+}
+
+function newSlot(shot) {
+  const s = el('div', 'shot slot');
+  s.dataset.kind = tileKind(shot);
+  const th = el('div', 'thumb');
+  th.append(el('span', 'abbr', tileLabel(shot)));
+  s.append(th, el('span', 'name', shot.name));
+  return s;
+}
+
+function removeSlot() {
+  const gone = slotEl;
+  slotEl = null;
+  if (gone?.parentNode) slideCards(gone.parentNode, () => gone.remove());
+}
+
+// the gap goes in front of the scene it lands before, or in front of the + when it lands last.
+// So the empty space at the end of a row counts as one more card
+function placeSlot(bin, k) {
+  if (slotEl && slotEl.parentNode !== bin) removeSlot();
+  if (!slotEl) {
+    slotEl = newSlot(moving.shot);
+    slotEl.animate([{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
+  }
+  const anchor = sceneTiles(bin)[k] ?? bin.querySelector('.addShot');
+  // already sitting right before its place: nothing to move
+  let next = slotEl.nextElementSibling;
+  while (next?.classList.contains('dragging')) next = next.nextElementSibling;
+  if (slotEl.parentNode === bin && next === anchor) return;
+  slideCards(bin, () => bin.insertBefore(slotEl, anchor));
+}
+
+// the row is lit while a scene is over it: teal where it may land, red where it may not
+function markRow(bin, state) {
+  const row = bin.parentElement;
+  row.classList.toggle('dropOn', state === 'on');
+  row.classList.toggle('dropNo', state === 'no');
 }
 
 function sceneDragOver(e, bin, i) {
@@ -1663,6 +1737,8 @@ function sceneDragOver(e, bin, i) {
   // not on every move of the pointer
   if (i !== moving.from && sel.live[moving.from] === moving.id) {
     e.dataTransfer.dropEffect = 'none';
+    removeSlot();
+    markRow(bin, 'no');
     if (!moving.told) {
       moving.told = true;
       toast('scene นี้กำลังอยู่บน Live ย้ายไปชั้นอื่นไม่ได้', true);
@@ -1671,20 +1747,32 @@ function sceneDragOver(e, bin, i) {
   }
   e.preventDefault();
   e.dataTransfer.dropEffect = 'move';
-  sceneDropMark(bin, sceneDropIndex(bin, e.clientX));
+  markRow(bin, 'on');
+  moving.k = sceneDropIndex(bin, e.clientX);
+  placeSlot(bin, moving.k);
+}
+
+function sceneDragLeave(e, bin) {
+  // Chrome also reports a leave, with no related element, while a card slides under the pointer;
+  // only a pointer that is really outside the row has left it
+  const r = bin.getBoundingClientRect();
+  if (e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom) return;
+  markRow(bin, null);
+  if (slotEl?.parentNode === bin) removeSlot();
 }
 
 function sceneDrop(e, bin, i) {
   if (!moving) return;
   e.preventDefault();
   const { id, from } = moving;
+  // read again from the pointer, so the drop does not rest on whichever move came last
   const k = sceneDropIndex(bin, e.clientX);
-  sceneDragEnd();
+  sceneDragEnd(false);
   moveShot(from, id, i, k);
 }
 
-// lands the scene at index k of layer `to`; a scene that changes layer leaves Preview, and
-// keeps its shortcut only if the new layer does not use that key already
+// lands the scene at index k of layer `to`. A scene that changes layer leaves Preview, and keeps
+// its shortcut only if the new layer does not use that key already
 async function moveShot(from, id, to, k) {
   const src = cur.data.layers[from].shots;
   const shot = src.find(s => s.id === id);
