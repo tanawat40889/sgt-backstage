@@ -1600,6 +1600,9 @@ function shotTile(i, shot) {
 }
 
 function renderLayers() {
+  // the rows are rebuilt under the pointer when undo or redo is pressed mid-drag: end the drag
+  // first, or the gap would come back with every move and the drop would be lost
+  if (moving) sceneDragEnd(false);
   $('layers').replaceChildren(...cur.data.layers.map((l, i) => {
     const row = el('div', 'layer');
     const bin = el('div', 'bin');
