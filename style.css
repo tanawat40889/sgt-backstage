@@ -353,6 +353,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .shot[data-kind=image] { --kind: #5eead4; }
 .shot[data-kind=video] { --kind: #b48cff; }
 .shot[data-kind=camera] { --kind: #ffb454; }
+.shot[data-kind=stream] { --kind: #7dd3fc; }
 .shot[data-kind=screen] { --kind: #5eead4; }
 .shot[data-kind=pdf] { --kind: #ff8a80; }
 .shot[data-kind=audio], .shot[data-kind=mic] { --kind: #86efac; }
@@ -526,6 +527,10 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 #addMenu .secHead .arrow { flex: 0 0 14px; height: 14px; display: flex; align-items: center; justify-content: center; transition: transform .15s; }
 #addMenu .secHead .arrow::before { content: ''; border: 5px solid transparent; border-top: 6px solid currentColor; border-bottom-width: 0; }
 #addMenu .secHead .name { flex: 1; }
+/* the address row of the IP section: a field and an add button side by side */
+#addMenu .streamForm { display: flex; gap: 6px; padding: 4px 8px 8px; }
+#addMenu .streamForm input { flex: 1; min-width: 0; font-size: 12px; padding: 6px 8px; }
+#addMenu .streamForm button { width: auto; flex-shrink: 0; justify-content: center; }
 #addMenu .secHead .n { font-weight: 400; font-variant-numeric: tabular-nums; }
 #addMenu .sec.closed .arrow { transform: rotate(-90deg); }
 #addMenu .sec.closed .secBody { display: none; }

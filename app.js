@@ -15,7 +15,7 @@ const KINDS = {
 };
 
 // source types that draw a picture (and so have position / size / crop)
-const VISUAL = ['image', 'video', 'camera', 'screen', 'pdf'];
+const VISUAL = ['image', 'video', 'camera', 'screen', 'pdf', 'stream'];
 // source types fed by a MediaStream
 const STREAMED = ['camera', 'mic', 'screen'];
 const DEV_KIND = { camera: 'videoinput', mic: 'audioinput' };
@@ -383,6 +383,8 @@ const findShot = id => allShots().find(s => s.id === id);
 /* ---------- PDF slides ---------- */
 
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+// hls.js plays HLS (.m3u8) in browsers that cannot play it by themselves (Chrome, Edge, Firefox)
+const HLS_JS = 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js';
 // file src -> Promise<PDFDocumentProxy>
 const pdfDocs = new Map();
 // "src#page" -> Promise<object URL of that page as a PNG>
@@ -802,6 +804,80 @@ function feed(m, s, note, onStream) {
   });
 }
 
+// network video: an MJPEG address is a picture that keeps refreshing; an HLS (.m3u8) address is a
+// video playlist. Only the picture is used, so the element stays muted and carries no sound.
+function streamElement(s, note) {
+  let failed = false;
+  const fail = () => {
+    if (failed) return;
+    failed = true;
+    note(`ใช้ ${s.name} ไม่ได้ — ตรวจว่าเปิดที่อยู่นี้ในเบราว์เซอร์ได้`);
+  };
+  if (!/\.m3u8([?#]|$)/i.test(s.url)) {
+    const img = Object.assign(el('img'), { src: s.url, onerror: fail });
+    img.dataset.stream = 1;
+    return img;
+  }
+  const v = Object.assign(el('video'), { autoplay: true, muted: true, playsInline: true, onerror: fail });
+  v.dataset.stream = 1;
+  // Safari plays HLS by itself; elsewhere hls.js does it
+  if (v.canPlayType('application/vnd.apple.mpegurl')) v.src = s.url;
+  else hlsPlay(v, s.url, fail);
+  return v;
+}
+
+let hlsLoading = null;
+
+function hlsPlay(v, url, fail) {
+  const start = () => {
+    const H = window.Hls;
+    if (!H?.isSupported()) return fail();
+    const hls = new H({ liveSyncDurationCount: 3 });
+    v._hls = hls;
+    hls.on(H.Events.ERROR, (_, d) => { if (d.fatal) fail(); });
+    hls.loadSource(url);
+    hls.attachMedia(v);
+  };
+  if (window.Hls) return start();
+  // the script may arrive after the picture was taken off screen; then there is nothing to start
+  hlsLoading ??= loadScript(HLS_JS);
+  hlsLoading.then(() => { if (v.isConnected) start(); }, () => { hlsLoading = null; fail(); });
+}
+
+// a network picture keeps pulling data until its element is let go, so take it apart with the node
+function stopStreams(node) {
+  for (const m of node.querySelectorAll('[data-stream]')) {
+    m.onerror = null;
+    m._hls?.destroy();
+    m._hls = null;
+    m.removeAttribute('src');
+    m.load?.();
+  }
+}
+
+// the address typed in: an encoder's picture on the network, e.g. an SDI signal that a box has
+// turned into IP, sent as MJPEG or HLS (.m3u8)
+function streamForm(onPick, m) {
+  const box = el('div', 'streamForm');
+  const inp = Object.assign(el('input'), { type: 'url', spellcheck: false, placeholder: 'http://192.168.1.50/stream.m3u8' });
+  const go = el('button', '', 'เพิ่ม');
+  const submit = guard(async () => {
+    const url = inp.value.trim();
+    if (!/^https?:\/\/\S+$/i.test(url)) {
+      toast('ที่อยู่ต้องขึ้นต้นด้วย http:// หรือ https://', true);
+      return inp.focus();
+    }
+    m.hidden = true;
+    await onPick({ type: 'stream', name: streamName(url), url });
+  });
+  inp.onkeydown = e => { if (e.key === 'Enter') submit(); };
+  go.onclick = submit;
+  box.append(inp, go);
+  return box;
+}
+
+const streamName = url => { try { return new URL(url).host; } catch { return 'IP'; } };
+
 // mode: 'pv' | 'live' | 'out' — sound plays only from the live stage
 function shotNode(shot, mode) {
   const n = el('div', 'lyr');
@@ -880,6 +956,11 @@ function shotNode(shot, mode) {
         }
       }
       if (s.type === 'video' && mode === 'live') meterElement(m, bus());
+    } else if (s.type === 'stream') {
+      m = streamElement(s, note);
+      m.dataset.sid = s.id;
+      m.dataset.name = s.name;
+      m.dataset.shot = shot.id;
     } else {
       m = Object.assign(el('video'), { autoplay: true, muted: true, playsInline: true });
       feed(m, s, note);
@@ -936,6 +1017,7 @@ function setStage(st, ids, ms, mode) {
       if (ms) fadeBus(old, null, 0, ms);
       // an outgoing shot with sound stays (invisible) until its fade-out is done
       setTimeout(() => {
+        stopStreams(old);
         dropAudio(old);
         old.remove();
       }, ms);
@@ -3142,6 +3224,9 @@ async function openAddMenu(btn, onPick, withEmpty) {
     }
     items.push(menuSection(type, head, rows));
   }
+
+  // a network address typed in (see streamForm)
+  items.push(menuSection('stream', 'IP (URL)', [streamForm(onPick, m)]));
 
   // files from media/, one section per kind; kinds with no files are left out
   const media = await listMedia(cur.dir);
