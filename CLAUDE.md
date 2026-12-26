@@ -24,6 +24,7 @@ Requires Chrome or Edge on desktop (File System Access API). Third-party code is
 - `index.html` + `app.js` + `style.css`: the control page. Almost all logic lives in `app.js`, organised in `/* ---------- section ---------- */` blocks.
 - `output.html`: the projector window. It has no logic of its own: the control page opens it with `window.open`, the page calls `opener.outputReady(window)`, and from then on the control page builds DOM directly inside it (`stages.out`).
 - `countdown.html`, `remote.html`: standalone pages for other devices. They only talk to the control page through the "room" (below).
+- `ipad-test.html`: a temporary, unlinked page that checks on a real iPad what the app would need (output window, sound, browser storage, touch). Delete it once the iPad question is settled.
 
 ### Project = a folder on disk
 A project is a folder holding `<name>.sgtbs` (JSON) and `media/`. Files are referenced by relative path (`media/x.png`) and turned into blob URLs at load (`urls` map). Older `.sgtobs` files are opened by copying them to `.sgtbs`; the old file is never modified. `normalize()` upgrades older JSON shapes on load (v1 single-source shots → `sources[]`, 3 layers).

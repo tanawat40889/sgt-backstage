@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>SGT Backstage — ทดสอบ iPad</title>
+<style>
+  body { margin: 0; padding: 16px; background: #0b0b0b; color: #eee; font: 16px/1.5 -apple-system, "Noto Sans Thai", "Sarabun", Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  section { border: 1px solid #2a2a2a; border-radius: 14px; padding: 14px 16px; margin: 14px 0; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  p { margin: 6px 0; color: #bbb; }
+  button, .file { font: inherit; font-weight: 700; color: #eee; background: #222; border: 1px solid #444; border-radius: 10px; min-height: 44px; padding: 8px 16px; margin: 4px 6px 4px 0; cursor: pointer; display: inline-flex; align-items: center; vertical-align: middle; box-sizing: border-box; }
+  button.main { background: #0b8f80; border-color: #19c2ab; }
+  button.on { background: #19c2ab; color: #03201c; }
+  .ask { margin-top: 10px; }
+  .res { margin: 6px 0 0; padding: 0; list-style: none; font-size: 14px; }
+  .res li::before { content: '• '; }
+  .ok { color: #86efac; }
+  .bad { color: #ff8a80; }
+  .box { display: flex; align-items: center; justify-content: center; height: 72px; border: 1px dashed #555; border-radius: 12px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; margin: 6px 0; }
+  .tiles { display: flex; gap: 10px; }
+  .tile { width: 72px; height: 60px; display: flex; align-items: center; justify-content: center; border: 1px solid #555; border-radius: 10px; background: #1a1a1a; font-weight: 700; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  textarea { width: 100%; box-sizing: border-box; height: 220px; background: #111; color: #ccc; border: 1px solid #333; border-radius: 10px; padding: 10px; font: 12px/1.45 ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ทดสอบว่า iPad เครื่องนี้ใช้ SGT Backstage ได้แค่ไหน</h1>
+  <p>ต่อโปรเจกเตอร์หรือจอนอกก่อน แล้วทำทีละข้อจากบนลงล่าง เสร็จแล้วกด "คัดลอกผล" ส่งกลับมา</p>
+
+  <section>
+    <h2>1. จอ Output (ข้อสำคัญที่สุด)</h2>
+    <p>กดปุ่มแรก จะมีจอ Output เปิดขึ้นพร้อมตัวเลขวิ่ง ตัวเลขนี้ส่งมาจากหน้านี้ ถ้าหยุด แปลว่า iPad พักหน้านี้อยู่</p>
+    <button class="main" id="openOut">เปิดจอ Output</button>
+    <button id="fullOut">สั่งเต็มจอจากหน้านี้</button>
+    <label class="file">ใส่รูป / วิดีโอของคุณขึ้นจอ <input type="file" id="outFile" accept="image/*,video/*" hidden></label>
+    <div class="ask" data-q="จอ Output เป็นหน้าต่างแยก เห็นพร้อมหน้านี้ได้"></div>
+    <div class="ask" data-q="ย้ายจอ Output ไปไว้บนโปรเจกเตอร์ได้ (หน้านี้ยังอยู่บน iPad)"></div>
+    <div class="ask" data-q="จอ Output เต็มจอโปรเจกเตอร์ได้"></div>
+    <div class="ask" data-q="ตอนแตะใช้หน้านี้ ตัวเลขบนจอ Output ยังวิ่งต่อ"></div>
+    <ul class="res" id="rOut"></ul>
+  </section>
+
+  <section>
+    <h2>2. เสียง (เพลย์ลิสต์ต่อเพลงเอง)</h2>
+    <p>เปิดเสียง iPad แล้วกดปุ่ม จะมีเสียงต่ำ 1 ครั้ง รอ 5 วินาที แล้วมีเสียงสูงดังเองโดยไม่ต้องแตะ</p>
+    <button class="main" id="sound">เริ่มทดสอบเสียง</button>
+    <div class="ask" data-q="ได้ยินครบทั้ง 2 เสียง"></div>
+    <ul class="res" id="rSound"></ul>
+  </section>
+
+  <section>
+    <h2>3. เก็บโปรเจกต์ในเครื่อง</h2>
+    <p>เลือกไฟล์จริงที่ใช้ในโชว์ (เลือกได้หลายไฟล์ ลองวิดีโอใหญ่ๆ ด้วย) ระบบจะเก็บลงพื้นที่ของเบราว์เซอร์ อ่านกลับ แล้วลบทิ้ง</p>
+    <label class="file">นำเข้าไฟล์ <input type="file" id="inFiles" multiple accept="image/*,video/*,audio/*,.pdf,.sgtbs,.json" hidden></label>
+    <button id="export">ส่งออกไฟล์ทดสอบ</button>
+    <div class="ask" data-q="กดส่งออกแล้วได้ไฟล์ ไปอยู่ในแอป Files"></div>
+    <ul class="res" id="rStore"></ul>
+  </section>
+
+  <section>
+    <h2>4. ระบบสัมผัส</h2>
+    <div class="box" id="hold">กดค้างตรงนี้</div>
+    <div class="box" id="dbl">แตะ 2 ครั้งตรงนี้</div>
+    <p>ใช้นิ้วลากสลับลำดับการ์ด</p>
+    <div class="tiles" id="tiles"><div class="tile" draggable="true">1</div><div class="tile" draggable="true">2</div><div class="tile" draggable="true">3</div></div>
+    <ul class="res" id="rTouch"></ul>
+  </section>
+
+  <section>
+    <h2>ผลทั้งหมด</h2>
+    <button class="main" id="copy">คัดลอกผล</button>
+    <textarea id="report" readonly></textarea>
+  </section>
+</main>
+
+<script>
+// A throwaway check of what an iPad can do, before the app is changed for it.
+// Nothing is sent anywhere: the results stay on screen until the user copies them.
+const $ = id => document.getElementById(id);
+const results = new Map(); // label -> { ok, text, list }
+
+function report(list, label, ok, extra = '') {
+  results.set(label, { ok, extra, list });
+  render();
+}
+
+function render() {
+  for (const id of ['rOut', 'rSound', 'rStore', 'rTouch']) $(id).replaceChildren();
+  const lines = [];
+  for (const [label, r] of results) {
+    const mark = r.ok === null ? '–' : r.ok ? 'ผ่าน' : 'ไม่ผ่าน';
+    const text = `${label}: ${mark}${r.extra ? ` (${r.extra})` : ''}`;
+    lines.push(text);
+    if (!r.list) continue;
+    const li = document.createElement('li');
+    li.textContent = text;
+    li.className = r.ok === null ? '' : r.ok ? 'ok' : 'bad';
+    $(r.list).append(li);
+  }
+  $('report').value = lines.join('\n');
+}
+
+const why = e => `${e.name}: ${e.message}`.slice(0, 140);
+
+report(null, 'เครื่อง', null, navigator.userAgent);
+report(null, 'ขนาดจอ', null, `${screen.width}x${screen.height} x${devicePixelRatio}, หน้าต่าง ${innerWidth}x${innerHeight}, จุดสัมผัส ${navigator.maxTouchPoints}`);
+report(null, 'เปิดแบบแอปจากหน้าจอโฮม', null, matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'ใช่' : 'ไม่ใช่');
+report(null, 'เลือกโฟลเดอร์ได้', 'showDirectoryPicker' in window);
+
+/* ---------- yes / no questions ---------- */
+
+for (const div of document.querySelectorAll('.ask')) {
+  const q = div.dataset.q;
+  const list = div.closest('section').querySelector('.res').id;
+  const p = document.createElement('p');
+  p.textContent = q + ' ?';
+  const buttons = [['ได้', true], ['ไม่ได้', false]].map(([text, ok]) => {
+    const b = document.createElement('button');
+    b.textContent = text;
+    b.onclick = () => {
+      for (const x of buttons) x.classList.toggle('on', x === b);
+      report(list, q, ok, 'ผู้ใช้ตอบ');
+    };
+    return b;
+  });
+  div.append(p, ...buttons);
+}
+
+/* ---------- output window: the same page and the same way the app drives it ---------- */
+
+let outWin = null, outMedia = null, count = 0, lastTick = 0, maxGap = 0, gapHidden = false, readyTimer = 0;
+
+$('openOut').onclick = () => {
+  const w = window.open(`output.html?t=${Date.now()}`, 'sgt-ipad-test-output', 'popup,width=960,height=540');
+  report('rOut', 'เปิดหน้าต่างใหม่', !!w, w ? '' : 'ถูกบล็อก');
+  clearTimeout(readyTimer);
+  if (w) readyTimer = setTimeout(() => report('rOut', 'หน้าควบคุมวาดลงจอ Output', false, 'หน้าต่างเปิดแล้วแต่ไม่ติดต่อกลับ'), 8000);
+};
+
+// called by output.html once it has loaded
+window.outputReady = w => {
+  clearTimeout(readyTimer);
+  outWin = w;
+  count = 0; maxGap = 0; gapHidden = false; lastTick = performance.now();
+  try {
+    const stage = w.document.getElementById('stage');
+    stage.innerHTML = `
+      <style>
+        @keyframes run { from { left: 0 } to { left: 90% } }
+        #bg { position: absolute; inset: 0; background: linear-gradient(135deg, #0b8f80, #1b1b4b); }
+        #media > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+        #count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 800 16vmin sans-serif; color: #fff; text-shadow: 0 2px 12px #000; }
+        #bar { position: absolute; bottom: 6%; width: 10%; height: 4%; background: #fff; animation: run 2s linear infinite alternate; }
+      </style>
+      <div id="bg"></div><div id="media"></div><div id="count">0</div><div id="bar"></div>`;
+    report('rOut', 'หน้าควบคุมวาดลงจอ Output', true, `จอ Output ${w.innerWidth}x${w.innerHeight}`);
+    putMedia();
+  } catch (e) {
+    report('rOut', 'หน้าควบคุมวาดลงจอ Output', false, why(e));
+  }
+};
+window.outputClosed = () => { outWin = null; };
+
+// the app redraws from a 200 ms timer: see how long that timer ever stops while the output is open
+setInterval(() => {
+  if (!outWin || outWin.closed) return;
+  const now = performance.now();
+  if (now - lastTick > maxGap) { maxGap = now - lastTick; gapHidden = document.hidden; }
+  lastTick = now;
+  const c = outWin.document.getElementById('count');
+  if (c) c.textContent = ++count;
+  if (maxGap > 1500) report('rOut', 'ตัวเลขไม่สะดุด', false, `หยุดนานสุด ${(maxGap / 1000).toFixed(1)} วิ${gapHidden ? ' ตอนหน้าควบคุมถูกซ่อน' : ''}`);
+  else if (count > 25) report('rOut', 'ตัวเลขไม่สะดุด', true, `หยุดนานสุด ${Math.round(maxGap)} ms`);
+}, 200);
+
+$('fullOut').onclick = async () => {
+  if (!outWin || outWin.closed) return report('rOut', 'สั่งเต็มจอจากหน้าควบคุม', false, 'ยังไม่ได้เปิดจอ Output');
+  try {
+    await outWin.document.documentElement.requestFullscreen();
+    report('rOut', 'สั่งเต็มจอจากหน้าควบคุม', true);
+  } catch (e) {
+    report('rOut', 'สั่งเต็มจอจากหน้าควบคุม', false, why(e));
+  }
+};
+
+$('outFile').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  // made in this document and then moved across, as the app does with every picture and video
+  const video = f.type.startsWith('video/');
+  outMedia = document.createElement(video ? 'video' : 'img');
+  if (video) Object.assign(outMedia, { muted: true, loop: true, autoplay: true, playsInline: true });
+  outMedia.src = URL.createObjectURL(f);
+  putMedia();
+};
+
+function putMedia() {
+  const box = outWin && !outWin.closed && outWin.document.getElementById('media');
+  if (!box || !outMedia) return;
+  box.replaceChildren(outMedia);
+  const done = (ok, extra) => report('rOut', 'รูป / วิดีโอขึ้นจอ Output', ok, extra);
+  if (outMedia.tagName === 'VIDEO') outMedia.play().then(() => done(true, 'วิดีโอ'), e => done(false, why(e)));
+  else outMedia.decode().then(() => done(true, 'รูป'), e => done(false, why(e)));
+}
+
+/* ---------- sound ---------- */
+
+// a short tone as a WAV file, so no media file is needed
+function tone(hz, seconds = 0.8) {
+  const rate = 22050, n = Math.round(rate * seconds);
+  const v = new DataView(new ArrayBuffer(44 + n * 2));
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.sin(i / rate * hz * Math.PI * 2) * 9000, true);
+  return URL.createObjectURL(new Blob([v], { type: 'audio/wav' }));
+}
+
+let actx;
+$('sound').onclick = async () => {
+  try {
+    actx ??= new AudioContext();
+    actx.resume();
+    // each song is a new element routed through Web Audio, like the app's playlist
+    const play = url => {
+      const a = new Audio(url);
+      actx.createMediaElementSource(a).connect(actx.destination);
+      return { a, started: a.play() };
+    };
+    const first = play(tone(330));
+    first.a.onended = () => {
+      report('rSound', 'เสียงที่สอง', null, 'รอ 5 วินาที…');
+      setTimeout(() => play(tone(880)).started.then(
+        () => report('rSound', 'เสียงที่สอง', true, `เล่นเองได้, ระบบเสียง ${actx.state}`),
+        e => report('rSound', 'เสียงที่สอง', false, why(e))), 5000);
+    };
+    await first.started;
+    report('rSound', 'เสียงแรก', true, 'เล่นจากการแตะ');
+  } catch (e) {
+    report('rSound', 'เสียงแรก', false, why(e));
+  }
+};
+
+/* ---------- storage: the file calls the app makes on a project folder ---------- */
+
+const DIR = 'ipad-test';
+
+async function write(dir, name, data) {
+  const fh = await dir.getFileHandle(name, { create: true });
+  const w = await fh.createWritable();
+  await w.write(data);
+  await w.close();
+  return fh;
+}
+
+async function withFolder(fn) {
+  const root = await navigator.storage.getDirectory();
+  const d = await root.getDirectoryHandle(DIR, { create: true });
+  try {
+    return await fn(d);
+  } finally {
+    await root.removeEntry(DIR, { recursive: true });
+  }
+}
+
+(async () => {
+  try {
+    await withFolder(async d => {
+      const media = await d.getDirectoryHandle('media', { create: true });
+      const fh = await write(media, 'a.txt', 'สวัสดี');
+      const back = await (await fh.getFile()).text();
+      const names = [];
+      for await (const [n] of media.entries()) names.push(n);
+      if (back !== 'สวัสดี' || names.join() !== 'a.txt') throw new Error(`อ่านกลับได้ "${back}", รายชื่อ ${names}`);
+      report(null, 'โฟลเดอร์มีคำขอสิทธิ์ (queryPermission)', null, 'queryPermission' in d ? 'มี' : 'ไม่มี');
+    });
+    report('rStore', 'เขียนและอ่านไฟล์ในเครื่อง', true);
+  } catch (e) {
+    report('rStore', 'เขียนและอ่านไฟล์ในเครื่อง', false, why(e));
+  }
+  try {
+    const { quota, usage } = await navigator.storage.estimate();
+    const kept = await navigator.storage.persist?.();
+    report('rStore', 'พื้นที่ที่ใช้ได้', null, `${((quota - usage) / 1e9).toFixed(1)} GB, ขอเก็บถาวร: ${kept ? 'ได้' : 'ไม่ได้'}`);
+  } catch (e) {
+    report('rStore', 'พื้นที่ที่ใช้ได้', false, why(e));
+  }
+})();
+
+$('inFiles').onchange = async e => {
+  const files = [...e.target.files];
+  if (!files.length) return;
+  const total = files.reduce((n, f) => n + f.size, 0);
+  const label = 'นำเข้าไฟล์จริง';
+  report('rStore', label, null, 'กำลังเก็บ…');
+  const t = performance.now();
+  try {
+    await withFolder(async d => {
+      for (const [i, f] of files.entries()) {
+        const back = await (await write(d, `f${i}`, f)).getFile();
+        if (back.size !== f.size) throw new Error(`${f.name} ขนาดไม่ตรง`);
+      }
+    });
+    report('rStore', label, true, `${files.length} ไฟล์ ${(total / 1e6).toFixed(1)} MB ใน ${((performance.now() - t) / 1000).toFixed(1)} วิ`);
+  } catch (err) {
+    report('rStore', label, false, why(err));
+  }
+  e.target.value = '';
+};
+
+$('export').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['{"test":true}'], { type: 'application/json' }));
+  a.download = 'sgt-ipad-test.json';
+  a.click();
+};
+
+/* ---------- touch ---------- */
+
+report('rTouch', 'กดค้างเปิดเมนู (contextmenu)', null, 'ยังไม่ได้ลอง');
+report('rTouch', 'แตะ 2 ครั้ง (dblclick)', null, 'ยังไม่ได้ลอง');
+report('rTouch', 'ลากสลับการ์ด (drag & drop)', null, 'ยังไม่ได้ลอง');
+
+let holdTimer = 0, menuFired = false;
+$('hold').oncontextmenu = e => {
+  e.preventDefault();
+  menuFired = true;
+  report('rTouch', 'กดค้างเปิดเมนู (contextmenu)', true);
+};
+$('hold').onpointerdown = () => {
+  menuFired = false;
+  clearTimeout(holdTimer);
+  holdTimer = setTimeout(() => {
+    if (!menuFired) report('rTouch', 'กดค้างเปิดเมนู (contextmenu)', false, 'ค้างเกิน 1.2 วิ แล้วไม่มีเมนู');
+  }, 1200);
+};
+$('hold').onpointerup = $('hold').onpointercancel = () => clearTimeout(holdTimer);
+
+$('dbl').ondblclick = () => report('rTouch', 'แตะ 2 ครั้ง (dblclick)', true);
+
+let dragged = null;
+for (const t of $('tiles').children) {
+  t.ondragstart = e => { dragged = t; e.dataTransfer.setData('text/plain', t.textContent); };
+  t.ondragover = e => e.preventDefault();
+  t.ondrop = e => {
+    e.preventDefault();
+    if (!dragged || dragged === t) return;
+    const after = dragged.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING;
+    t[after ? 'after' : 'before'](dragged);
+    report('rTouch', 'ลากสลับการ์ด (drag & drop)', true);
+  };
+}
+
+/* ---------- screen lock and the report ---------- */
+
+navigator.wakeLock?.request('screen').then(
+  () => report(null, 'กันจอดับ (wake lock)', true),
+  e => report(null, 'กันจอดับ (wake lock)', false, why(e)));
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) report(null, 'หน้าควบคุมเคยถูกซ่อน', null, 'ใช่');
+});
+
+$('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('report').value);
+    $('copy').textContent = 'คัดลอกแล้ว';
+  } catch {
+    $('report').select();
+    $('copy').textContent = 'กดค้างที่ข้อความแล้วเลือกคัดลอก';
+  }
+};
+</script>
+</body>
+</html>
