@@ -822,24 +822,32 @@ function feed(m, s, note, onStream) {
 }
 
 // network video: an MJPEG address is a picture that keeps refreshing; an HLS (.m3u8) address is a
-// video playlist. Only the picture is used, so the element stays muted and carries no sound.
-const isHls = url => /\.m3u8([?#]|$)/i.test(url);
+// video playlist; an rtsp:// address is a camera, read through go2rtc (see rtspPlay). Only the picture is used, so the element stays muted and carries no sound.
+const isRtsp = url => /^rtsps?:/i.test(url);
+const isHls = url => !isRtsp(url) && /\.m3u8([?#]|$)/i.test(url);
 
 // the browser refuses http:// pictures on an https page, except from this computer itself
 const isBlockedHttp = url => location.protocol === 'https:' && /^http:/i.test(url)
   && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(url);
 
 function streamElement(s, note) {
-  const m = isHls(s.url)
+  const m = isHls(s.url) || isRtsp(s.url)
     ? Object.assign(el('video'), { autoplay: true, muted: true, playsInline: true })
     : el('img');
   Object.assign(m.dataset, { stream: 1, sid: s.id, name: s.name });
   const fail = why => {
-    if (m._tag !== undefined) return;
-    m._tag = note(`ใช้ ${s.name} ไม่ได้ — ${isBlockedHttp(s.url) ? 'หน้าเว็บ https เปิดลิงก์ http:// ไม่ได้' : why}`) ?? null;
+    const text = `ใช้ ${s.name} ไม่ได้ — ${isBlockedHttp(s.url) ? 'หน้าเว็บ https เปิดลิงก์ http:// ไม่ได้' : why}`;
+    if (m._tag) {
+      m._tag.textContent = text;
+      return;
+    }
+    m._tag = note(text);
     m._tag?.classList.add('wrap');
   };
-  if (isHls(s.url)) {
+  if (isRtsp(s.url)) {
+    // it keeps trying, so the reason goes away when the picture comes
+    rtspPlay(m, s.url, fail, () => { m._tag?.remove(); m._tag = null; });
+  } else if (isHls(s.url)) {
     hlsPlay(m, s.url, () => fail('สตรีมไม่ตอบหรือเล่นไม่ได้ ตรวจลิงก์อีกครั้ง'));
   } else {
     m.onerror = () => fail('ลิงก์นี้ไม่ใช่ภาพ ถ้าเป็นวิดีโอสดต้องลงท้ายด้วย .m3u8');
@@ -873,10 +881,10 @@ function hlsPlay(v, url, fail) {
     const H = window.Hls;
     if (!H?.isSupported()) return native();
     const hls = new H({ liveSyncDurationCount: 3, liveDurationInfinity: true });
-    v._hls = hls;
+    v._player = hls;
     hls.on(H.Events.ERROR, (_, d) => {
-      if (!d.fatal || v._hls !== hls) return;
-      v._hls = null;
+      if (!d.fatal || v._player !== hls) return;
+      v._player = null;
       hls.destroy();
       native();
     });
@@ -885,12 +893,174 @@ function hlsPlay(v, url, fail) {
   }, () => { if (v.isConnected) native(); });
 }
 
+/* ---------- rtsp cameras, through go2rtc on this computer ---------- */
+
+// No browser reads rtsp:// by itself. go2rtc, a small program the user keeps open, does: the camera's
+// address goes in over a WebSocket and the picture comes back as pieces of MP4. Always this computer
+// itself, because the address often holds the camera's password.
+const RTSP_RELAY = 'ws://127.0.0.1:1984/api/ws';
+const RTSP_CODECS = ['avc1.640029', 'avc1.64002A', 'avc1.640033', 'hvc1.1.6.L153.B0'];
+const RTSP_RETRY = 3000;
+// this long without a picture means the camera or the network is gone
+const RTSP_SILENT = 10000;
+// seconds behind the camera: past LAG it plays a little faster until it is within KEEP, past SKIP it jumps
+const RTSP_LAG = 1.5;
+const RTSP_KEEP = 0.7;
+const RTSP_SKIP = 5;
+
+// { scheme, user, pass, rest }. The password is typed as it is, so it may hold @ : / or #, and the last
+// @ is the one that ends it. A colon straight after an IP is a port, not a password.
+function rtspParts(url) {
+  const [, scheme, tail] = url.match(/^(rtsps?:\/\/)(.*)$/i);
+  const m = /^(\d+\.){3}\d+:\d{1,5}\//.test(tail) ? null : tail.match(/^([^:@/]*)(?::(.*))?@(.*)$/);
+  return m ? { scheme, user: m[1], pass: m[2], rest: m[3] } : { scheme, rest: tail };
+}
+
+// the same address with the name and password escaped, as go2rtc wants them
+function rtspAddress(url) {
+  const { scheme, user, pass, rest } = rtspParts(url);
+  if (user === undefined) return url;
+  const esc = x => {
+    try { x = decodeURIComponent(x); } catch { /* a bare % in a password */ }
+    return encodeURIComponent(x);
+  };
+  return `${scheme}${esc(user)}${pass === undefined ? '' : `:${esc(pass)}`}@${rest}`;
+}
+
+// what go2rtc says went wrong, in the operator's words; its own text is never shown, as it may hold the address
+function rtspWhy(text) {
+  if (/user|pass|401|auth/i.test(text)) return 'กล้องไม่รับชื่อผู้ใช้หรือรหัสผ่านในลิงก์';
+  if (/codec/i.test(text)) return 'เบราว์เซอร์เล่นภาพแบบที่กล้องส่งมาไม่ได้ ตั้งกล้องเป็น H.264';
+  if (/404|not found|DESCRIBE/i.test(text)) return 'กล้องไม่มีภาพที่ลิงก์นี้ ตรวจส่วนท้ายของลิงก์';
+  return 'ต่อกล้องไม่ได้ ตรวจ IP ของกล้อง และดูว่าเครื่องนี้อยู่เครือข่ายเดียวกัน';
+}
+
+// Chrome asks the user before a web page may reach a program on the same computer
+async function relayPermission() {
+  try { return (await navigator.permissions.query({ name: 'loopback-network' })).state; } catch { return ''; }
+}
+
+function rtspPlay(v, url, fail, ok) {
+  if (!window.MediaSource) return fail('กล้อง rtsp ใช้ได้เฉพาะ Chrome หรือ Edge บนคอมพิวเตอร์');
+  let sock = null;
+  let timers = [];
+  let over = false;
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  const hush = () => { timers.forEach(clearTimeout); timers = []; };
+
+  const start = () => {
+    let ws;
+    try {
+      ws = sock = new WebSocket(`${RTSP_RELAY}?src=${encodeURIComponent(rtspAddress(url))}`);
+    } catch {
+      // Safari does not let an https page reach this computer at all
+      return fail('กล้อง rtsp ใช้ได้เฉพาะ Chrome หรือ Edge บนคอมพิวเตอร์');
+    }
+    ws.binaryType = 'arraybuffer';
+    let why = '';
+    let opened = false;
+    let sb = null;
+    let queue = [];
+    let last = 0;
+    const drop = text => { why ||= text; ws.close(); };
+
+    const pump = () => {
+      if (over || !sb || sb.updating || ws !== sock) return;
+      try {
+        const b = v.buffered;
+        const end = b.length ? b.end(b.length - 1) : 0;
+        const from = b.length ? b.start(b.length - 1) : 0;
+        const gap = end - v.currentTime;
+        // behind the last piece altogether, e.g. after the camera restarted its clock
+        if (gap > RTSP_SKIP || v.currentTime < from) v.currentTime = Math.max(from, end - RTSP_KEEP);
+        else if (gap > RTSP_LAG) v.playbackRate = 1.1;
+        else if (gap < RTSP_KEEP) v.playbackRate = 1;
+        if (queue.length) sb.appendBuffer(queue.shift());
+        // a camera runs for hours; what was shown already is let go
+        else if (end && v.currentTime - b.start(0) > 20) sb.remove(0, v.currentTime - 5);
+      } catch (e) {
+        drop('ภาพจากกล้องสะดุด กำลังต่อใหม่');
+      }
+    };
+
+    // the player is only replaced once the camera answers, so a lost picture stays on its last frame
+    const open = type => {
+      const ms = new MediaSource();
+      const src = URL.createObjectURL(ms);
+      ms.onsourceopen = () => {
+        URL.revokeObjectURL(src);
+        if (over || ws !== sock) return;
+        try {
+          sb = ms.addSourceBuffer(type);
+          // no end, so the countdown and the time bar leave it alone
+          ms.duration = Infinity;
+          sb.onupdateend = pump;
+          pump();
+        } catch (e) {
+          drop(rtspWhy('codec'));
+        }
+      };
+      v.onerror = () => drop('ภาพจากกล้องสะดุด กำลังต่อใหม่');
+      v.onplaying = ok;
+      v.src = src;
+    };
+
+    // waiting on the question Chrome asks, or on nothing at all
+    later(async () => {
+      if (await relayPermission() === 'prompt' && !over && !opened && ws === sock) fail('กด "อนุญาต" ในกล่องที่ Chrome ถาม');
+    }, 1500);
+
+    ws.onopen = () => {
+      opened = true;
+      // go2rtc gives up on a camera that does not answer after 10 seconds, and says why
+      last = Date.now() + 5000;
+      ws.send(JSON.stringify({ type: 'mse', value: RTSP_CODECS.filter(c => MediaSource.isTypeSupported(`video/mp4; codecs="${c}"`)).join() }));
+      const watch = () => {
+        if (Date.now() - last > RTSP_SILENT) drop('กล้องหยุดส่งภาพ กำลังต่อใหม่');
+        else later(watch, 2000);
+      };
+      later(watch, 2000);
+    };
+    ws.onmessage = e => {
+      if (over || ws !== sock) return;
+      last = Date.now();
+      if (typeof e.data !== 'string') {
+        queue.push(e.data);
+        return pump();
+      }
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'mse') open(msg.value);
+      else if (msg.type === 'error') drop(rtspWhy(msg.value));
+    };
+    ws.onclose = async () => {
+      if (over || ws !== sock) return;
+      hush();
+      if (!opened) why = await relayPermission() === 'denied'
+        ? 'Chrome ไม่ให้เว็บนี้ต่อโปรแกรมในเครื่อง กดไอคอนหน้าช่องที่อยู่เว็บแล้วอนุญาต'
+        : 'ต่อ go2rtc ไม่ได้ เปิด go2rtc บนเครื่องนี้ก่อน';
+      if (over) return;
+      fail(why || 'กล้องหลุด กำลังต่อใหม่');
+      later(start, RTSP_RETRY);
+    };
+  };
+
+  v._player = {
+    destroy() {
+      over = true;
+      hush();
+      v.onplaying = null;
+      sock?.close();
+    },
+  };
+  start();
+}
+
 // a network picture keeps pulling data until its element is let go, so take it apart with the node
 function stopStreams(node) {
   for (const m of node.querySelectorAll('[data-stream]')) {
     m.onerror = null;
-    m._hls?.destroy();
-    m._hls = null;
+    m._player?.destroy();
+    m._player = null;
     m.removeAttribute('src');
     m.load?.();
   }
@@ -900,7 +1070,7 @@ function stopStreams(node) {
 // turned into IP, sent as MJPEG or HLS (.m3u8)
 function streamForm(onPick, m) {
   const box = el('div', 'streamForm');
-  const inp = Object.assign(el('input'), { type: 'url', spellcheck: false, placeholder: 'http://192.168.1.50/stream.m3u8' });
+  const inp = Object.assign(el('input'), { type: 'url', spellcheck: false, placeholder: 'rtsp://… หรือ https://….m3u8' });
   const go = el('button', '', 'เพิ่ม');
   const submit = guard(async () => {
     const url = inp.value.trim();
@@ -915,8 +1085,8 @@ function streamForm(onPick, m) {
 }
 
 function checkUrl(url) {
-  const ok = /^https?:\/\/\S+$/i.test(url);
-  if (!ok) toast('ที่อยู่ต้องขึ้นต้นด้วย http:// หรือ https://', true);
+  const ok = /^(https?|rtsps?):\/\/\S+$/i.test(url);
+  if (!ok) toast('ที่อยู่ต้องขึ้นต้นด้วย http://, https:// หรือ rtsp://', true);
   return ok;
 }
 
@@ -933,7 +1103,11 @@ async function setUrl(s, url) {
   renderInsp();
 }
 
-const streamName = url => { try { return new URL(url).host; } catch { return 'IP'; } };
+// only ever the host: names are shown on every screen and sent to the remotes
+const streamName = url => {
+  if (isRtsp(url)) return rtspParts(url).rest.split(/[/?#]/)[0] || 'IP';
+  try { return new URL(url).host; } catch { return 'IP'; }
+};
 
 // mode: 'pv' | 'live' | 'out' — sound plays only from the live stage
 function shotNode(shot, mode) {
