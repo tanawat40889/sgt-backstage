@@ -16,6 +16,12 @@
   const playing = v => v?.videoWidth > 0 && v.currentTime > 0.5 && !v.paused;
   const tags = m => [...st(m).querySelectorAll('.tag')].map(t => t.textContent).join(' | ');
   const how = v => (v._hls ? 'hls.js' : v.src.startsWith('http') ? 'native' : 'none');
+  // sound may only start after a click, and the scenes under test have some
+  const go1 = Object.assign(document.createElement('button'), { textContent: 'START TEST' });
+  go1.style.cssText = 'position:fixed;left:40%;top:40%;z-index:10000;font-size:30px;background:#fff;color:#000';
+  document.body.append(go1);
+  await new Promise(r => { go1.onclick = r; });
+  go1.remove();
   try {
     log(TRY.old ? 'LIVE SITE CODE' : 'NEW CODE', navigator.userAgent.match(/Chrome\/\d+/)?.[0]);
     log('canPlayType HLS =', JSON.stringify(document.createElement('video').canPlayType('application/vnd.apple.mpegurl')));

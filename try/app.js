@@ -837,6 +837,7 @@ function streamElement(s, note) {
   const fail = why => {
     if (m._tag !== undefined) return;
     m._tag = note(`ใช้ ${s.name} ไม่ได้ — ${isBlockedHttp(s.url) ? 'หน้าเว็บ https เปิดลิงก์ http:// ไม่ได้' : why}`) ?? null;
+    m._tag?.classList.add('wrap');
   };
   if (isHls(s.url)) {
     hlsPlay(m, s.url, () => fail('สตรีมไม่ตอบหรือเล่นไม่ได้ ตรวจลิงก์อีกครั้ง'));
@@ -871,7 +872,7 @@ function hlsPlay(v, url, fail) {
     if (!v.isConnected) return;
     const H = window.Hls;
     if (!H?.isSupported()) return native();
-    const hls = new H({ liveSyncDurationCount: 3 });
+    const hls = new H({ liveSyncDurationCount: 3, liveDurationInfinity: true });
     v._hls = hls;
     hls.on(H.Events.ERROR, (_, d) => {
       if (!d.fatal || v._hls !== hls) return;
