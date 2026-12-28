@@ -31,7 +31,19 @@ Browsers without `showDirectoryPicker` (Safari, iPad; needs `createWritable`, Sa
 
 A project is a folder holding `<name>.sgtbs` (JSON) and `media/`. Files are referenced by relative path (`media/x.png`) and turned into blob URLs at load (`urls` map). Older `.sgtobs` files are opened by copying them to `.sgtbs`; the old file is never modified. `normalize()` upgrades older JSON shapes on load (v1 single-source shots → `sources[]`, 3 layers).
 
-Data model: `layers[].shots[].sources[]`. The UI calls a shot a **scene**; the code still says `shot`. Source `type` is one of `image | video | audio | camera | mic | screen | pdf | stream`. A `stream` source is a network address (`url`): an MJPEG picture or an HLS `.m3u8` (hls.js first, the browser's own player second: Chrome 142+ claims HLS but fails on some streams). Its address can be edited in the inspector (`setUrl()`), which swaps only that picture on every stage. Browsers block `http://` addresses on an https page, so on the GitHub Pages site a stream must be `https://`. Audio / video sources may carry `trimIn` / `trimOut` (seconds; see `trimMedia()`, and use `endOf()` / `isDone()` rather than `duration` / `ended`). Picture sources carry geometry in canvas pixels (`x y w h`, canvas 1920×1080) plus `crop`/`feather` (percent), `diag`, `radius`. Shot-level options: `playlist`, `cross`, `plLoop`, `hotkey`, `abbr`, `note`, `cues`; `layer.clearHotkey` is the shortcut of the layer's empty ("ว่าง") tile. Saves go through `save()` / `saveSoon()` (debounced for keystroke-level edits). Every save is an undo step: `track()` keeps whole-project JSON snapshots (PDF page turns excluded), `stepHistory()` swaps one back in and rebuilds only the scenes that changed.
+Data model: `layers[].shots[].sources[]`. The UI calls a shot a **scene**; the code still says `shot`. Source `type` is one of `image | video | audio | camera | mic | screen | pdf | stream`. A `stream` source is a network address (`url`): an MJPEG picture or an HLS `.m3u8` (hls.js first, the browser's own player second: Chrome 142+ claims HLS but fails on some streams). Its address can be edited in the inspector (`setUrl()`), which swaps only that picture on every stage. An `rtsp://` camera goes through go2rtc on the operator's own computer (`rtspPlay()`, `ws://127.0.0.1:1984/api/ws`, MP4 pieces into a MediaSource, reconnects by itself); Chrome asks for permission the first time. Such an address often holds the camera's password: it is saved as typed in the `.sgtbs`, but never goes into names, messages, logs or the room. go2rtc runs with this `go2rtc.yaml`, which leaves nothing open to the network:
+
+```yaml
+app:
+  modules: [api, ws, rtsp, mp4]
+api:
+  listen: "127.0.0.1:1984"
+  origin: "*"
+  allow_paths: [/api/ws]
+rtsp:
+  listen: ""
+```
+ Browsers block `http://` addresses on an https page, so on the GitHub Pages site a stream must be `https://`. Audio / video sources may carry `trimIn` / `trimOut` (seconds; see `trimMedia()`, and use `endOf()` / `isDone()` rather than `duration` / `ended`). Picture sources carry geometry in canvas pixels (`x y w h`, canvas 1920×1080) plus `crop`/`feather` (percent), `diag`, `radius`. Shot-level options: `playlist`, `cross`, `plLoop`, `hotkey`, `abbr`, `note`, `cues`; `layer.clearHotkey` is the shortcut of the layer's empty ("ว่าง") tile. Saves go through `save()` / `saveSoon()` (debounced for keystroke-level edits). Every save is an undo step: `track()` keeps whole-project JSON snapshots (PDF page turns excluded), `stepHistory()` swaps one back in and rebuilds only the scenes that changed.
 
 ### Stages
 `setStage(stage, ids, ms, mode)` diffs a per-layer selection into a stage; `mode` is `pv | live | out`. Each stage builds **its own copy** of every visible source with `shotNode()`, so Preview, Live and Output are three independent DOM trees: anything with state (video position, PDF page) has to be pushed to every copy (see `seekTo`, `setPage`, `regeom`). Rules that follow from this: sound plays only from `live`; Preview holds videos on a still frame; Output is always muted.
