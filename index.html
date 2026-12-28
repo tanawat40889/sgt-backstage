@@ -38,6 +38,8 @@
           <span>เลือก folder ที่มีไฟล์ <code>.sgtbs</code></span>
         </button>
       </div>
+      <!-- no accept list: iPad greys out .sgtbs, which it does not know -->
+      <input id="importFile" type="file" multiple hidden>
       <p id="unsupported" class="error" hidden>Browser นี้ไม่รองรับ ต้องใช้ Chrome หรือ Edge บนคอมพิวเตอร์</p>
 
       <ol class="steps">
@@ -191,6 +193,7 @@
 </main>
 
 <div id="addMenu" hidden></div>
+<input id="mediaFile" type="file" accept="image/*,video/*,audio/*,.pdf" multiple hidden>
 
 <div id="geomPanel" hidden>
   <div id="geom">

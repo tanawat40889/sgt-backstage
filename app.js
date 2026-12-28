@@ -71,11 +71,13 @@ async function store(mode, fn) {
 }
 
 async function recentAll() {
+  if (IN_BROWSER) return BROWSER_OK ? browserList() : [];
   const all = await store('readonly', s => s.getAll());
   return all.sort((a, b) => b.openedAt - a.openedAt);
 }
 
 async function remember(dir) {
+  if (IN_BROWSER) return BROWSER_ID + dir.name;
   let id;
   for (const r of await recentAll()) {
     if (await r.handle.isSameEntry(dir)) { id = r.id; break; }
@@ -99,7 +101,8 @@ async function resumeProject() {
   const r = id && (await recentAll()).find(x => x.id === id);
   if (!r) return sessionStorage.removeItem(OPEN_KEY);
   // still allowed: straight back in
-  if (await r.handle.queryPermission({ mode: 'readwrite' }) === 'granted') return openFolder(r.handle);
+  // the browser's own storage never asks
+  if (IN_BROWSER || await r.handle.queryPermission({ mode: 'readwrite' }) === 'granted') return openFolder(r.handle);
   // the browser wants to ask again, and only lets that happen on a click
   $('resumeName').textContent = r.name;
   $('resume').hidden = false;
@@ -176,6 +179,7 @@ function normalize(data) {
 }
 
 async function ensurePerm(dir) {
+  if (IN_BROWSER) return true;
   const o = { mode: 'readwrite' };
   if (await dir.queryPermission(o) === 'granted') return true;
   return await dir.requestPermission(o) === 'granted';
@@ -594,6 +598,13 @@ async function createProject() {
     if (!name) throw new Error('ใส่ชื่อโปรเจคก่อน');
     if (/[\\/:*?"<>|]/.test(name) || name.startsWith('.')) throw new Error('ชื่อมีอักขระที่ใช้ตั้งชื่อ folder ไม่ได้ ( \\ / : * ? " < > | )');
 
+    if (IN_BROWSER) {
+      step = 'สร้างโปรเจค';
+      await createInBrowser(name);
+      $('newDlg').close();
+      return;
+    }
+
     step = 'เลือกที่เก็บ';
     const parent = await pickDir('sgtobs-new');
     if (!parent) return;
@@ -654,6 +665,7 @@ async function openFolder(dir) {
   toast(created ? `สร้าง ${fh.name} แล้ว`
     : convertedFrom ? `แปลง ${convertedFrom} เป็น ${fh.name} แล้ว (ไฟล์เดิมยังอยู่)`
       : `เปิด ${fh.name}`);
+  if (IN_BROWSER) warnMissing();
 }
 
 async function goHome() {
@@ -698,6 +710,10 @@ async function renderRecent() {
   $('recentEmpty').hidden = all.length > 0;
 
   for (const r of all) {
+    if (IN_BROWSER) {
+      ul.append(browserRow(r));
+      continue;
+    }
     const li = el('li');
     const open = el('button', 'open');
     open.append(el('span', 'name', r.name), el('span', 'when', fmtDate(r.openedAt)));
@@ -1676,7 +1692,15 @@ function shotTile(i, shot) {
       e.stopPropagation();
       if (await askDelete(`ลบ scene "${shot.name}"?`, sceneDetail(shot))) await removeShot(i, id);
     });
-    t.append(rm);
+    // shown on touch screens only, where there is no right click
+    const more = el('button', 'more', '⋯');
+    more.title = 'เมนู';
+    more.onclick = e => {
+      e.stopPropagation();
+      const r = more.getBoundingClientRect();
+      openShotMenu({ clientX: r.left, clientY: r.top }, i, shot);
+    };
+    t.append(rm, more);
   }
   return t;
 }
@@ -3192,7 +3216,7 @@ async function openAddMenu(btn, onPick, withEmpty) {
 
   if (withEmpty) items.push(menuItem('+', 'Scene เปล่า', pick(null)));
 
-  items.push(menuSection('screen', 'โปรแกรมอื่น', [
+  if (navigator.mediaDevices?.getDisplayMedia) items.push(menuSection('screen', 'โปรแกรมอื่น', [
     menuItem('screen', 'หน้าต่าง / แท็บ browser / ทั้งจอ…', async () => {
       m.hidden = true;
       let stream;
@@ -3228,6 +3252,9 @@ async function openAddMenu(btn, onPick, withEmpty) {
   // a network address typed in (see streamForm)
   items.push(menuSection('stream', 'IP (URL)', [streamForm(onPick, m)]));
 
+  // there is no media/ folder to drop files into here, so they are brought in from this menu
+  if (IN_BROWSER) items.push(menuItem('+', 'เพิ่มไฟล์จากเครื่อง…', () => addMediaFiles(btn, onPick, withEmpty)));
+
   // files from media/, one section per kind; kinds with no files are left out
   const media = await listMedia(cur.dir);
   for (const [kind, title] of FILE_GROUPS) {
@@ -3236,7 +3263,7 @@ async function openAddMenu(btn, onPick, withEmpty) {
     items.push(menuSection(kind, title, files.map(f => menuItem(kind, f.name,
       pick({ type: kind, name: f.name, src: `${MEDIA_DIR}/${f.name}` })))));
   }
-  if (!media.length) items.push(el('p', 'dim', `ยังไม่มีไฟล์ใน ${MEDIA_DIR}/`));
+  if (!media.length) items.push(el('p', 'dim', IN_BROWSER ? 'ยังไม่มีไฟล์สื่อในโปรเจคนี้' : `ยังไม่มีไฟล์ใน ${MEDIA_DIR}/`));
 
   m.replaceChildren(...items);
   placeMenu(btn.getBoundingClientRect());
@@ -3271,6 +3298,347 @@ function setTheme(light) {
 
 const toggleTheme = () => setTheme(!isLight());
 
+/* ---------- projects kept in the browser ---------- */
+
+// Browsers without a folder picker (Safari, so every iPad) keep projects in the browser's
+// private storage instead. It hands out the same directory handles as a real folder, so the
+// rest of the app does not care. The browser may drop that storage, so each project can be
+// saved out as one .zip (a backup to keep in the Files app) and brought back from it.
+const IN_BROWSER = !('showDirectoryPicker' in window);
+const BROWSER_OK = !!navigator.storage?.getDirectory && 'createWritable' in (window.FileSystemFileHandle?.prototype ?? {});
+const BROWSER_ID = 'browser:';
+// project name -> updatedAt of the version that was last saved out
+const BACKUP_KEY = 'sgtbs-backup';
+
+const browserRoot = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('projects', { create: true });
+
+const backups = () => {
+  try { return JSON.parse(localStorage.getItem(BACKUP_KEY)) ?? {}; } catch { return {}; }
+};
+function markBackup(name, updatedAt) {
+  try {
+    localStorage.setItem(BACKUP_KEY, JSON.stringify({ ...backups(), [name]: updatedAt }));
+  } catch { /* private window: it will just say "not backed up" again */ }
+}
+
+async function browserList() {
+  const out = [];
+  for await (const [name, dir] of (await browserRoot()).entries()) {
+    if (dir.kind !== 'directory') continue;
+    const fh = await findProjectFile(dir, EXT) ?? await findProjectFile(dir, OLD_EXT);
+    if (!fh) continue;
+    let updatedAt = '';
+    // a damaged file still gets listed, so it can be opened (with its error) or deleted
+    try { updatedAt = JSON.parse(await (await fh.getFile()).text()).updatedAt ?? ''; } catch {}
+    out.push({ id: BROWSER_ID + name, name, handle: dir, updatedAt, openedAt: Date.parse(updatedAt) || 0 });
+  }
+  return out.sort((a, b) => b.openedAt - a.openedAt);
+}
+
+// the name, or "name (2)" and so on: nothing already stored is ever written over
+async function freeName(name) {
+  const taken = new Set();
+  for await (const n of (await browserRoot()).keys()) taken.add(n.toLowerCase());
+  let free = name;
+  for (let k = 2; taken.has(free.toLowerCase()); k++) free = `${name} (${k})`;
+  return free;
+}
+
+async function createInBrowser(name) {
+  if (await freeName(name) !== name) throw new Error(`มีโปรเจค "${name}" อยู่แล้ว ใช้ชื่ออื่น`);
+  // ask the browser not to clear this storage when the device runs short of space
+  navigator.storage.persist?.();
+  await openFolder(await (await browserRoot()).getDirectoryHandle(name, { create: true }));
+}
+
+function browserRow(r) {
+  const li = el('li');
+  const open = el('button', 'open');
+  const stale = backups()[r.name] !== r.updatedAt;
+  open.append(el('span', 'name', r.name), el('span', 'when', `${r.openedAt ? fmtDate(r.openedAt) : ''}${stale ? ' · ยังไม่ได้สำรอง' : ''}`));
+  open.onclick = guard(() => openFolder(r.handle));
+
+  const save = el('button', 'backup', 'สำรอง');
+  save.title = 'ส่งออกเป็นไฟล์ .zip เก็บไว้ในแอป Files';
+  save.onclick = guard(() => exportProject(r.handle));
+
+  const rm = el('button', 'remove', '×');
+  rm.title = 'ลบโปรเจคออกจากเครื่องนี้';
+  rm.onclick = guard(async () => {
+    const detail = stale ? 'โปรเจคนี้มีการแก้ไขที่ยังไม่ได้สำรอง ลบแล้วกู้คืนไม่ได้' : 'ไฟล์ทั้งหมดของโปรเจคในเบราว์เซอร์จะหายไป ไฟล์สำรองที่บันทึกไว้ยังอยู่';
+    if (!await askDelete(`ลบโปรเจค "${r.name}" ออกจากเครื่องนี้?`, detail)) return;
+    await (await browserRoot()).removeEntry(r.name, { recursive: true });
+    await renderRecent();
+  });
+
+  li.append(open, save, rm);
+  return li;
+}
+
+function setupBrowserHome() {
+  if (!BROWSER_OK) {
+    $('newBtn').disabled = $('pickBtn').disabled = true;
+    $('unsupported').textContent = 'Browser นี้ไม่รองรับ ต้องใช้ Safari / iPadOS 26 ขึ้นไป หรือ Chrome / Edge บนคอมพิวเตอร์';
+    $('unsupported').hidden = false;
+    return;
+  }
+  const text = (sel, t) => { document.querySelector(sel).textContent = t; };
+  text('#newBtn span', 'ตั้งชื่อ แล้วเก็บไว้ในเครื่องนี้');
+  text('#pickBtn b', 'นำเข้าไฟล์สำรอง');
+  text('#pickBtn span', 'ไฟล์ .zip หรือเลือก .sgtbs พร้อมไฟล์สื่อ');
+  text('.steps li:nth-child(1) span', 'เก็บในเบราว์เซอร์ของเครื่องนี้');
+  text('.steps li:nth-child(2) b', 'เพิ่มไฟล์');
+  text('.steps li:nth-child(2) span', 'กด + ในชั้น แล้วเลือกรูป วิดีโอ เพลง หรือ PDF');
+  text('#recentBox h2', 'โปรเจคในเครื่องนี้');
+  text('#recentEmpty', 'ยังไม่มีโปรเจคในเครื่องนี้ สร้างใหม่ หรือนำเข้าจากไฟล์สำรอง');
+  text('#recentBox .foot', 'โปรเจคเก็บในเบราว์เซอร์ ซึ่งอาจถูกล้างได้ กด "สำรอง" หลังแก้ไขทุกครั้ง แล้วเก็บไฟล์ไว้ในแอป Files · เพิ่มหน้านี้ไว้บนหน้าจอโฮมจะปลอดภัยกว่า');
+  text('#newDlg p.dim', 'โปรเจคจะเก็บในเบราว์เซอร์ของเครื่องนี้ อย่าลืมส่งออกไฟล์สำรอง');
+  text('#newDlg button.primary', 'สร้าง');
+  $('pickBtn').onclick = () => $('importFile').click();
+}
+
+/* files into the project */
+
+const kindOf = name => Object.keys(KINDS).find(k => KINDS[k].includes(name.split('.').pop().toLowerCase()));
+
+async function writeFile(dir, name, blob) {
+  const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  await w.write(blob);
+  await w.close();
+}
+
+// copy picked files into media/; returns what is now there as { kind, name }
+async function importMedia(files) {
+  const media = await cur.dir.getDirectoryHandle(MEDIA_DIR, { create: true });
+  const added = [], skipped = [];
+  for (const f of files) {
+    const kind = kindOf(f.name);
+    if (!kind) { skipped.push(f.name); continue; }
+    toast(`กำลังเก็บ ${f.name}…`);
+    // an iPad names every photo from the library alike, so a different file gets a new name;
+    // the same name and size is taken to be the file that is already there
+    const dot = f.name.lastIndexOf('.');
+    let name = f.name, have = false;
+    for (let k = 2; ; k++) {
+      try {
+        if ((await (await media.getFileHandle(name)).getFile()).size === f.size) { have = true; break; }
+      } catch (e) {
+        if (e.name !== 'NotFoundError') throw e;
+        break;
+      }
+      name = `${f.name.slice(0, dot)} (${k})${f.name.slice(dot)}`;
+    }
+    if (!have) await writeFile(media, name, f);
+    added.push({ kind, name });
+  }
+  if (skipped.length) toast(`ใช้ไฟล์ชนิดนี้ไม่ได้: ${skipped.join(', ')}`, true);
+  else if (added.length) toast(`เพิ่ม ${added.length} ไฟล์แล้ว`);
+  return added;
+}
+
+function addMediaFiles(btn, onPick, withEmpty) {
+  const inp = $('mediaFile');
+  inp.onchange = guard(async () => {
+    const files = [...inp.files];
+    inp.value = '';
+    const added = await importMedia(files);
+    // one file: that is the one wanted, so use it straight away
+    if (added.length === 1) {
+      $('addMenu').hidden = true;
+      const [{ kind, name }] = added;
+      await onPick({ type: kind, name, src: `${MEDIA_DIR}/${name}` });
+    } else if (added.length) {
+      await openAddMenu(btn, onPick, withEmpty);
+    }
+  });
+  // must happen inside the tap, or the browser will not open the picker
+  inp.click();
+}
+
+function warnMissing() {
+  const missing = [...new Set(allShots().flatMap(sh => sh.sources).filter(s => s.src && !urls.has(s.src)).map(s => s.src.split('/').pop()))];
+  if (missing.length) toast(`ไม่พบไฟล์สื่อ ${missing.length} ไฟล์: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ' …' : ''}`, true);
+}
+
+/* backup file (.zip) */
+
+const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+  return n >>> 0;
+});
+
+// read in pieces, so a long video is never held in memory whole
+async function crc32(blob) {
+  let c = 0xffffffff;
+  const reader = blob.stream().getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return (c ^ 0xffffffff) >>> 0;
+    for (let i = 0; i < value.length; i++) c = CRC_TABLE[(c ^ value[i]) & 255] ^ (c >>> 8);
+  }
+}
+
+// little-endian record from [bytes, value] pairs
+function record(fields) {
+  const v = new DataView(new ArrayBuffer(fields.reduce((n, [size]) => n + size, 0)));
+  let at = 0;
+  for (const [size, value] of fields) {
+    if (size === 2) v.setUint16(at, value, true);
+    else v.setUint32(at, value, true);
+    at += size;
+  }
+  return v.buffer;
+}
+
+// entries: [{ path, blob }]. Stored, not compressed: pictures, video and music do not shrink,
+// and the files themselves can then be handed to the Blob without being read into memory.
+async function makeZip(entries) {
+  const parts = [], central = [];
+  let offset = 0;
+  const now = new Date();
+  const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  for (const { path, blob } of entries) {
+    const name = new TextEncoder().encode(path);
+    const crc = await crc32(blob);
+    // version 20, UTF-8 names, stored
+    const common = [[2, 20], [2, 0x0800], [2, 0], [2, time], [2, date], [4, crc], [4, blob.size], [4, blob.size], [2, name.length], [2, 0]];
+    parts.push(record([[4, 0x04034b50], ...common]), name, blob);
+    central.push(record([[4, 0x02014b50], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, offset]]), name);
+    offset += 30 + name.length + blob.size;
+    // the plain zip format stops at 4 GB
+    if (offset > 0xfffffff0) throw new Error('โปรเจคใหญ่เกิน 4 GB ทำไฟล์สำรองไม่ได้');
+  }
+  const size = central.reduce((n, p) => n + p.byteLength, 0);
+  const end = record([[4, 0x06054b50], [2, 0], [2, 0], [2, entries.length], [2, entries.length], [4, size], [4, offset], [2, 0]]);
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
+}
+
+// the files in a zip, including one made by the Files app or Finder: [{ path, size, stream() }]
+async function readZip(file) {
+  const bad = () => new Error(`อ่านไฟล์ ${file.name} ไม่ได้ (ไม่ใช่ zip หรือใหญ่เกิน 4 GB)`);
+  const view = async (from, to) => new DataView(await file.slice(from, to).arrayBuffer());
+  const tail = await view(Math.max(0, file.size - 65557), file.size);
+  let end = tail.byteLength - 22;
+  while (end >= 0 && tail.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw bad();
+  const count = tail.getUint16(end + 10, true);
+  const size = tail.getUint32(end + 12, true);
+  const start = tail.getUint32(end + 16, true);
+  if (count === 0xffff || start === 0xffffffff) throw bad();
+  const dir = await view(start, start + size);
+  const out = [];
+  let at = 0;
+  for (let i = 0; i < count; i++) {
+    if (dir.getUint32(at, true) !== 0x02014b50) throw bad();
+    const method = dir.getUint16(at + 10, true);
+    const packed = dir.getUint32(at + 20, true);
+    const full = dir.getUint32(at + 24, true);
+    const nameLen = dir.getUint16(at + 28, true);
+    const local = dir.getUint32(at + 42, true);
+    const path = new TextDecoder().decode(new Uint8Array(dir.buffer, at + 46, nameLen));
+    at += 46 + nameLen + dir.getUint16(at + 30, true) + dir.getUint16(at + 32, true);
+    if (path.endsWith('/') || path.startsWith('__MACOSX/')) continue;
+    out.push({
+      path,
+      size: full,
+      async stream() {
+        if (method !== 0 && method !== 8) throw bad();
+        const head = await view(local, local + 30);
+        const from = local + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+        const raw = file.slice(from, from + packed).stream();
+        return method ? raw.pipeThrough(new DecompressionStream('deflate-raw')) : raw;
+      },
+    });
+  }
+  return out;
+}
+
+async function exportProject(dir) {
+  if (cur && saveTimer) await save();
+  toast('กำลังเตรียมไฟล์สำรอง…');
+  const name = dir.name;
+  const fh = await findProjectFile(dir, EXT) ?? await findProjectFile(dir, OLD_EXT);
+  const project = await fh.getFile();
+  const { updatedAt = '' } = JSON.parse(await project.text());
+  const entries = [{ path: `${name}/${fh.name}`, blob: project }];
+  for (const m of await listMedia(dir)) {
+    entries.push({ path: `${name}/${MEDIA_DIR}/${m.name}`, blob: await fileAt(dir, `${MEDIA_DIR}/${m.name}`) });
+  }
+  const file = new File([await makeZip(entries)], `${name}.zip`, { type: 'application/zip' });
+  // the share sheet and downloads need a fresh tap, and zipping can take a while
+  if (!await ask('ไฟล์สำรองพร้อมแล้ว', `${file.name} (${(file.size / 1e6).toFixed(1)} MB) บันทึกไว้ในแอป Files หรือ iCloud`, 'บันทึกไฟล์', false)) return;
+  let shared = false;
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      shared = true;
+    } catch (e) {
+      // closed without saving: it is not backed up
+      if (e.name === 'AbortError') return;
+    }
+  }
+  if (!shared) {
+    const a = Object.assign(el('a'), { href: URL.createObjectURL(file), download: file.name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  markBackup(name, updatedAt);
+  if (!cur) await renderRecent();
+}
+
+// a backup zip (or a zipped project folder), or the .sgtbs picked together with its media files
+async function importProject(files) {
+  const zipped = files.length === 1 && /\.zip$/i.test(files[0].name);
+  const entries = zipped ? await readZip(files[0]) : files.map(f => ({ path: f.name, size: f.size, file: f }));
+  const base = p => p.split('/').pop();
+  const found = [EXT, OLD_EXT].flatMap(ext => entries
+    .filter(e => !base(e.path).startsWith('.') && e.path.toLowerCase().endsWith(ext))
+    .sort((a, b) => a.path.split('/').length - b.path.split('/').length))[0];
+  if (!found) throw new Error(`ไม่พบไฟล์โปรเจค (${EXT}) เลือกไฟล์สำรอง .zip หรือเลือก ${EXT} พร้อมไฟล์สื่อในครั้งเดียว`);
+
+  // read and check the project before anything is written
+  const text = await new Response(found.file ?? await found.stream()).text();
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error(`ไฟล์ ${base(found.path)} ไม่ใช่ JSON ที่ถูกต้อง`); }
+  if (!APP_IDS.includes(data?.app)) throw new Error(`ไฟล์ ${base(found.path)} ไม่ใช่โปรเจค SGT Backstage`);
+  data = normalize(data);
+
+  const prefix = `${found.path.slice(0, found.path.length - base(found.path).length)}${MEDIA_DIR}/`;
+  const media = entries.filter(e => {
+    if (e === found || base(e.path).startsWith('.') || !kindOf(e.path)) return false;
+    return !zipped || (e.path.startsWith(prefix) && !e.path.slice(prefix.length).includes('/'));
+  });
+
+  const original = base(found.path).replace(/\.[^.]+$/, '');
+  const name = await freeName(original);
+  if (name !== original) data.name = name;
+  navigator.storage.persist?.();
+  const root = await browserRoot();
+  const dir = await root.getDirectoryHandle(name, { create: true });
+  try {
+    const into = await dir.getDirectoryHandle(MEDIA_DIR, { create: true });
+    for (const [i, e] of media.entries()) {
+      toast(`กำลังนำเข้า ${i + 1}/${media.length}…`);
+      if (e.file) {
+        await writeFile(into, base(e.path), e.file);
+      } else {
+        const fh = await into.getFileHandle(base(e.path), { create: true });
+        await (await e.stream()).pipeTo(await fh.createWritable());
+        if ((await fh.getFile()).size !== e.size) throw new Error(`ไฟล์ ${base(e.path)} ใน zip เสียหาย`);
+      }
+    }
+    await writeProject(await dir.getFileHandle(name + EXT, { create: true }), data);
+  } catch (e) {
+    // half a project is worse than none
+    await root.removeEntry(name, { recursive: true });
+    throw e;
+  }
+  // it came from a backup, so it is backed up
+  markBackup(name, data.updatedAt ?? '');
+  await openFolder(dir);
+}
+
 /* ---------- init ---------- */
 
 // wrap handlers so failures surface in the UI instead of the console only
@@ -3286,6 +3654,12 @@ function guard(fn) {
 }
 
 $('newBtn').onclick = openNewDialog;
+$('importFile').onchange = guard(async () => {
+  const files = [...$('importFile').files];
+  // so the same file can be picked again
+  $('importFile').value = '';
+  if (files.length) await importProject(files);
+});
 $('themeBtn').onclick = toggleTheme;
 $('themeBtn').textContent = `◐ ${themeLabel()}`;
 $('pickBtn').onclick = guard(openExisting);
@@ -3304,7 +3678,8 @@ $('menuBtn').onclick = () => {
   };
   m.replaceChildren(
     menuItem('+', 'สร้างโปรเจคใหม่…', close(openNewDialog)),
-    menuItem('▤', 'เปิดโปรเจคอื่น…', close(openExisting)),
+    menuItem('▤', 'เปิดโปรเจคอื่น…', close(IN_BROWSER ? goHome : openExisting)),
+    ...(IN_BROWSER ? [menuItem('⇩', 'ส่งออกไฟล์สำรอง…', close(() => exportProject(cur.dir)))] : []),
     menuItem('↶', `ย้อนกลับ (${MOD}Z)`, close(undo)),
     menuItem('↷', `ทำซ้ำ (${MOD}${IS_MAC ? '⇧Z' : 'Y'})`, close(redo)),
     menuItem('◐', themeLabel(), close(toggleTheme)),
@@ -3634,10 +4009,7 @@ function keepAwake(w) {
 }
 keepAwake(window);
 
-if (!('showDirectoryPicker' in window)) {
-  $('newBtn').disabled = $('pickBtn').disabled = true;
-  $('unsupported').hidden = false;
-}
+if (IN_BROWSER) setupBrowserHome();
 
 for (const db of [0, -6, -12, -24, -36, -48]) {
   const t = el('span', '', db);

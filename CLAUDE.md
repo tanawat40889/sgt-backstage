@@ -16,7 +16,7 @@ git push origin main                 # deploy → https://tanawat40889.github.io
 
 After a push, confirm the deploy by comparing `shasum` of the served file with the local one. GitHub Pages has once failed to start a build on its own; an empty commit pushed to `main` kicked it off.
 
-Requires Chrome or Edge on desktop (File System Access API). Third-party code is loaded from CDNs only when needed: PeerJS (unpkg), qrcode-generator (unpkg), pdf.js (cdnjs), Noto Sans Thai (Google Fonts). The app must keep working when these fail to load.
+Folder mode requires Chrome or Edge on desktop (File System Access API); other browsers use browser storage (below). Third-party code is loaded from CDNs only when needed: PeerJS (unpkg), qrcode-generator (unpkg), pdf.js (cdnjs), Noto Sans Thai (Google Fonts). The app must keep working when these fail to load.
 
 ## Architecture
 
@@ -27,6 +27,8 @@ Requires Chrome or Edge on desktop (File System Access API). Third-party code is
 - `ipad-test.html`: a temporary, unlinked page that checks on a real iPad what the app would need (output window, sound, browser storage, touch). Delete it once the iPad question is settled.
 
 ### Project = a folder on disk
+Browsers without `showDirectoryPicker` (Safari, iPad; needs `createWritable`, Safari 26) keep projects in OPFS under `projects/<name>/` with the same layout, so everything that takes a directory handle works unchanged (section "projects kept in the browser"; `IN_BROWSER`). Media is added from the add menu, and each project is backed up / restored as a `.zip`, because the browser may drop its storage. To try it in Chrome, delete `window.showDirectoryPicker` before the page scripts run.
+
 A project is a folder holding `<name>.sgtbs` (JSON) and `media/`. Files are referenced by relative path (`media/x.png`) and turned into blob URLs at load (`urls` map). Older `.sgtobs` files are opened by copying them to `.sgtbs`; the old file is never modified. `normalize()` upgrades older JSON shapes on load (v1 single-source shots → `sources[]`, 3 layers).
 
 Data model: `layers[].shots[].sources[]`. The UI calls a shot a **scene**; the code still says `shot`. Source `type` is one of `image | video | audio | camera | mic | screen | pdf | stream`. A `stream` source is a network address (`url`): an MJPEG picture or an HLS `.m3u8` (hls.js outside Safari). Browsers block `http://` addresses on an https page, so on the GitHub Pages site a stream must be `https://`. Audio / video sources may carry `trimIn` / `trimOut` (seconds; see `trimMedia()`, and use `endOf()` / `isDone()` rather than `duration` / `ended`). Picture sources carry geometry in canvas pixels (`x y w h`, canvas 1920×1080) plus `crop`/`feather` (percent), `diag`, `radius`. Shot-level options: `playlist`, `cross`, `plLoop`, `hotkey`, `abbr`, `note`, `cues`; `layer.clearHotkey` is the shortcut of the layer's empty ("ว่าง") tile. Saves go through `save()` / `saveSoon()` (debounced for keystroke-level edits). Every save is an undo step: `track()` keeps whole-project JSON snapshots (PDF page turns excluded), `stepHistory()` swaps one back in and rebuilds only the scenes that changed.

@@ -390,6 +390,14 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 }
 .shot:hover .rm { display: block; }
 .shot .rm:hover { color: var(--error); }
+.shot .more { display: none; position: absolute; top: -5px; left: -5px; width: 26px; height: 26px; padding: 0; border-radius: 50%; line-height: 1; z-index: 1; }
+/* a finger cannot hover or right click: the scene being edited shows its buttons */
+@media (hover: none) {
+  .shot .rm { width: 26px; height: 26px; font-size: 16px; z-index: 1; }
+  .shot:hover .rm { display: none; }
+  .shot.editing .rm, .shot.editing .more { display: block; }
+}
+#recentList .backup { flex-shrink: 0; font-size: 12px; padding: 6px 10px; }
 
 .addShot { flex: 0 0 76px; height: 58px; font-size: 22px; font-weight: 400; color: var(--text-dim); background: transparent; border: 1px dashed #333333; border-radius: 7px; padding: 0; }
 .addShot:hover { color: #fff; background: var(--accent-soft); border-color: var(--accent); }
