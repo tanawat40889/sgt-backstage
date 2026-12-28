@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<title>temporary test</title>
+<script>
+// Temporary: runs the app in browser-storage mode and prints what each stream case did.
+(async () => {
+  const old = location.search.includes('old');
+  const dir = new URL(old ? '../' : './', location.href).href;
+  delete window.showDirectoryPicker;
+  sessionStorage.removeItem('sgtbs-open');
+  let html = await (await fetch(dir + 'index.html', { cache: 'reload' })).text();
+  html = html.replace('<head>', `<head><base href="${dir}">`)
+    .replace('</body>', `<script src="${new URL('t.js', location.href).href}?${Date.now()}"><\/script></body>`)
+    .replace('src="app.js"', `src="app.js?${Date.now()}"`);
+  window.TRY = { old, media: new URL('a.mp4', location.href).href };
+  document.open();
+  document.write(html);
+  document.close();
+})();
+</script>
