@@ -357,6 +357,7 @@ async function closeProject() {
   setDuck(false);
   // also blanks the output window, which stays open across projects
   for (const st of Object.values(stages)) {
+    stopStreams(st.el);
     dropAudio(st.el);
     st.el.replaceChildren();
   }
@@ -387,7 +388,7 @@ const findShot = id => allShots().find(s => s.id === id);
 /* ---------- PDF slides ---------- */
 
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
-// hls.js plays HLS (.m3u8) in browsers that cannot play it by themselves (Chrome, Edge, Firefox)
+// hls.js plays HLS (.m3u8); see hlsPlay for when the browser does it by itself
 const HLS_JS = 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js';
 // file src -> Promise<PDFDocumentProxy>
 const pdfDocs = new Map();
@@ -822,42 +823,66 @@ function feed(m, s, note, onStream) {
 
 // network video: an MJPEG address is a picture that keeps refreshing; an HLS (.m3u8) address is a
 // video playlist. Only the picture is used, so the element stays muted and carries no sound.
+const isHls = url => /\.m3u8([?#]|$)/i.test(url);
+
+// the browser refuses http:// pictures on an https page, except from this computer itself
+const isBlockedHttp = url => location.protocol === 'https:' && /^http:/i.test(url)
+  && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(url);
+
 function streamElement(s, note) {
-  let failed = false;
-  const fail = () => {
-    if (failed) return;
-    failed = true;
-    note(`ใช้ ${s.name} ไม่ได้ — ตรวจว่าเปิดที่อยู่นี้ในเบราว์เซอร์ได้`);
+  const m = isHls(s.url)
+    ? Object.assign(el('video'), { autoplay: true, muted: true, playsInline: true })
+    : el('img');
+  Object.assign(m.dataset, { stream: 1, sid: s.id, name: s.name });
+  const fail = why => {
+    if (m._tag !== undefined) return;
+    m._tag = note(`ใช้ ${s.name} ไม่ได้ — ${isBlockedHttp(s.url) ? 'หน้าเว็บ https เปิดลิงก์ http:// ไม่ได้' : why}`) ?? null;
+    m._tag?.classList.add('wrap');
   };
-  if (!/\.m3u8([?#]|$)/i.test(s.url)) {
-    const img = Object.assign(el('img'), { src: s.url, onerror: fail });
-    img.dataset.stream = 1;
-    return img;
+  if (isHls(s.url)) {
+    hlsPlay(m, s.url, () => fail('สตรีมไม่ตอบหรือเล่นไม่ได้ ตรวจลิงก์อีกครั้ง'));
+  } else {
+    m.onerror = () => fail('ลิงก์นี้ไม่ใช่ภาพ ถ้าเป็นวิดีโอสดต้องลงท้ายด้วย .m3u8');
+    m.src = s.url;
   }
-  const v = Object.assign(el('video'), { autoplay: true, muted: true, playsInline: true, onerror: fail });
-  v.dataset.stream = 1;
-  // Safari plays HLS by itself; elsewhere hls.js does it
-  if (v.canPlayType('application/vnd.apple.mpegurl')) v.src = s.url;
-  else hlsPlay(v, s.url, fail);
-  return v;
+  return m;
 }
 
 let hlsLoading = null;
 
+function loadHls() {
+  hlsLoading ??= loadScript(HLS_JS);
+  // a failed download (offline) may be retried later
+  hlsLoading.catch(() => { hlsLoading = null; });
+  return hlsLoading;
+}
+
+// hls.js goes first even where the browser says it plays HLS: Chrome 142+ says so too, and fails on
+// some streams. The browser's own player is second, for when hls.js cannot run or cannot read the
+// address (it needs the server to allow other sites, which an encoder box often does not).
 function hlsPlay(v, url, fail) {
-  const start = () => {
+  const native = () => {
+    if (!v.canPlayType('application/vnd.apple.mpegurl')) return fail();
+    v.onerror = fail;
+    v.src = url;
+  };
+  // always after this turn, when the element is in its page: moving it to the Output window
+  // would restart it. If it was taken off screen meanwhile there is nothing to start.
+  loadHls().then(() => {
+    if (!v.isConnected) return;
     const H = window.Hls;
-    if (!H?.isSupported()) return fail();
-    const hls = new H({ liveSyncDurationCount: 3 });
+    if (!H?.isSupported()) return native();
+    const hls = new H({ liveSyncDurationCount: 3, liveDurationInfinity: true });
     v._hls = hls;
-    hls.on(H.Events.ERROR, (_, d) => { if (d.fatal) fail(); });
+    hls.on(H.Events.ERROR, (_, d) => {
+      if (!d.fatal || v._hls !== hls) return;
+      v._hls = null;
+      hls.destroy();
+      native();
+    });
     hls.loadSource(url);
     hls.attachMedia(v);
-  };
-  if (window.Hls) return start();
-  // the script may arrive after the picture was taken off screen; then there is nothing to start
-  hlsLoading ??= loadScript(HLS_JS);
-  hlsLoading.then(() => { if (v.isConnected) start(); }, () => { hlsLoading = null; fail(); });
+  }, () => { if (v.isConnected) native(); });
 }
 
 // a network picture keeps pulling data until its element is let go, so take it apart with the node
@@ -879,10 +904,7 @@ function streamForm(onPick, m) {
   const go = el('button', '', 'เพิ่ม');
   const submit = guard(async () => {
     const url = inp.value.trim();
-    if (!/^https?:\/\/\S+$/i.test(url)) {
-      toast('ที่อยู่ต้องขึ้นต้นด้วย http:// หรือ https://', true);
-      return inp.focus();
-    }
+    if (!checkUrl(url)) return inp.focus();
     m.hidden = true;
     await onPick({ type: 'stream', name: streamName(url), url });
   });
@@ -890,6 +912,25 @@ function streamForm(onPick, m) {
   go.onclick = submit;
   box.append(inp, go);
   return box;
+}
+
+function checkUrl(url) {
+  const ok = /^https?:\/\/\S+$/i.test(url);
+  if (!ok) toast('ที่อยู่ต้องขึ้นต้นด้วย http:// หรือ https://', true);
+  return ok;
+}
+
+// a new address for a stream already in a scene: only its picture is swapped, on every stage,
+// so whatever else the scene is playing goes on
+async function setUrl(s, url) {
+  // a name nobody has changed keeps following the address
+  if (s.name === streamName(s.url)) s.name = streamName(url);
+  s.url = url;
+  for (const st of Object.values(stages)) {
+    for (const box of st.el.querySelectorAll(`[data-src="${s.id}"]`)) box._restream(s);
+  }
+  await save();
+  renderInsp();
 }
 
 const streamName = url => { try { return new URL(url).host; } catch { return 'IP'; } };
@@ -904,6 +945,7 @@ function shotNode(shot, mode) {
     const t = el(fn ? 'button' : 'span', 'tag', text);
     if (fn) t.onclick = guard(fn);
     tags.append(t);
+    return t;
   };
 
   // every sound of this shot goes through one bus, so the whole shot can be faded as one
@@ -974,8 +1016,6 @@ function shotNode(shot, mode) {
       if (s.type === 'video' && mode === 'live') meterElement(m, bus());
     } else if (s.type === 'stream') {
       m = streamElement(s, note);
-      m.dataset.sid = s.id;
-      m.dataset.name = s.name;
       m.dataset.shot = shot.id;
     } else {
       m = Object.assign(el('video'), { autoplay: true, muted: true, playsInline: true });
@@ -988,9 +1028,21 @@ function shotNode(shot, mode) {
     const view = el('div', 'view');
     view.append(m);
     box.append(view);
-    const fit = () => { if (cur) applyGeom(box, s); };
-    for (const ev of ['load', 'loadedmetadata', 'resize']) m.addEventListener(ev, fit);
+    // looked up again each time: an undo replaces the project's objects, and a stream reports a
+    // new size whenever its quality changes
+    const fit = () => { if (cur) applyGeom(box, findShot(shot.id)?.sources.find(x => x.id === s.id) ?? s); };
+    const watch = () => { for (const ev of ['load', 'loadedmetadata', 'resize']) m.addEventListener(ev, fit); };
+    watch();
     applyGeom(box, s);
+    if (s.type === 'stream') box._restream = x => {
+      stopStreams(view);
+      m._tag?.remove();
+      m = streamElement(x, note);
+      m.dataset.shot = shot.id;
+      view.replaceChildren(m);
+      watch();
+      applyGeom(box, x);
+    };
     n.append(box);
   });
 
@@ -1578,6 +1630,8 @@ function outputReady(w) {
 
 function outputClosed() {
   outWin = null;
+  // its players run in this page, so they would go on downloading without the window
+  if (stages.out) stopStreams(stages.out.el);
   delete stages.out;
   $('outBtn').classList.remove('on');
   $('outBtn').textContent = 'เปิดจอ Output';
@@ -1605,7 +1659,8 @@ function attachOutput() {
   stages.out.el.replaceChildren();
   setStage(stages.out, sel.live, 0, 'out');
   setBlack(black);
-  for (const a of stages.live.el.querySelectorAll('.src video[src]')) {
+  // a network stream has its own clock in every player, so it is left where it starts
+  for (const a of stages.live.el.querySelectorAll('.src video[src]:not([data-stream])')) {
     const b = stages.out.el.querySelector(`[data-src="${a.closest('.src').dataset.src}"] video`);
     if (b) b.currentTime = a.currentTime;
   }
@@ -2936,6 +2991,11 @@ function renderInspBody() {
   $('noGeom').hidden = !s || vis || loopable;
   $('srcName').disabled = !s;
   if (document.activeElement !== $('srcName')) $('srcName').value = s?.name ?? '';
+  $('urlGrp').hidden = s?.type !== 'stream';
+  if (s?.type === 'stream' && document.activeElement !== $('srcUrl')) {
+    $('srcUrl').value = s.url;
+    $('srcUrl').dataset.sid = s.id;
+  }
   $('pdfNav').hidden = s?.type !== 'pdf';
   if (s?.type === 'pdf') {
     if (document.activeElement !== $('pdfPage')) $('pdfPage').value = s.page ?? 1;
@@ -3887,6 +3947,17 @@ $('srcName').oninput = () => {
 $('srcName').onchange = renderInsp;
 $('srcName').onkeydown = e => {
   if (e.key === 'Enter' || e.key === 'Escape') $('srcName').blur();
+};
+$('srcUrl').onchange = guard(async () => {
+  const s = editSrc();
+  const url = $('srcUrl').value.trim();
+  // the field may still hold another source's address (the remote or an undo moved the selection)
+  if (s?.type === 'stream' && s.id === $('srcUrl').dataset.sid && url !== s.url && checkUrl(url)) await setUrl(s, url);
+  renderInsp();
+});
+$('srcUrl').onkeydown = e => {
+  if (e.key === 'Escape') $('srcUrl').value = editSrc()?.url ?? '';
+  if (e.key === 'Enter' || e.key === 'Escape') $('srcUrl').blur();
 };
 $('shotAbbr').oninput = () => {
   const shot = editShot();

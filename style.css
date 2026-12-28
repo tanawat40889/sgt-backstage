@@ -197,6 +197,8 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 /* status labels sit in the corner, one row per layer, so they never cover each other */
 .stage .tags { position: absolute; z-index: 5; left: 6px; top: calc(6px + var(--i, 0) * 24px); display: flex; gap: 4px; }
 .stage .tag { background: rgba(0,0,0,.7); border: none; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 400; color: var(--text); white-space: nowrap; }
+/* a reason longer than the picture is wide goes on to a second line instead of being cut off */
+.stage .tag.wrap { white-space: normal; }
 .stage button.tag { background: var(--accent); color: #fff; }
 .stage button.tag:hover { background: var(--accent); filter: brightness(1.15); }
 
@@ -463,6 +465,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 #srcName { flex: 1; min-width: 0; }
 #insp input[type=number] { width: 58px; padding: 4px 6px; }
 #geomPanel input { width: 68px; }
+#urlGrp label, #srcUrl { flex: 1; min-width: 0; }
 #pdfPage { text-align: center; }
 #pdfNav button { padding: 3px 12px; font-size: 13px; }
 #insp input[type=checkbox] { width: 15px; height: 15px; margin: 0; padding: 0; accent-color: var(--accent); }
