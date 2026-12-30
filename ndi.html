@@ -40,34 +40,30 @@
 
   <section>
     <h2>ใส่ IP ของกล้อง</h2>
-    <input id="ips" type="text" autocomplete="off" spellcheck="false" placeholder="192.168.1.21 192.168.1.22">
+    <input id="ips" type="text" autocomplete="off" spellcheck="false" placeholder="192.168.5.161 192.168.5.162">
     <p id="ipNote"></p>
-    <p class="dim">หลายตัวเว้นวรรคคั่น คำสั่งในข้อ 2 และที่อยู่ในข้อ 3 จะเปลี่ยนตาม</p>
+    <p class="dim">ใส่ค่าเริ่มต้นไว้ให้แล้ว ถ้ากล้องเปลี่ยน IP แก้ตรงนี้ หลายตัวเว้นวรรคคั่น คำสั่งในข้อ 2 และที่อยู่ในข้อ 3 จะเปลี่ยนตาม</p>
+    <p><b>ติดตั้งแล้ว?</b> <a href="#start">ข้ามไปคำสั่งรัน (ข้อ 2)</a></p>
   </section>
 
   <section>
     <h2>1. ติดตั้ง (ทำครั้งแรกครั้งเดียว)</h2>
-    <p>เปิดโปรแกรม <b>Terminal</b> (กด ⌘ + Space แล้วพิมพ์ Terminal) กดคัดลอก วางใน Terminal แล้วกด Enter ทีละข้อ รอให้จบก่อนทำข้อถัดไป</p>
-
-    <p><b>1.1</b> ติดตั้ง Homebrew (ถ้ามีอยู่แล้วให้ข้าม)</p>
-    <div class="cmd"><pre>/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"</pre><button type="button">คัดลอก</button></div>
-
-    <p><b>1.2</b> ติดตั้งโปรแกรมแปลงภาพ</p>
-    <div class="cmd"><pre>brew install gstreamer pkgconf rust</pre><button type="button">คัดลอก</button></div>
-
-    <p><b>1.3</b> ติดตั้งตัวรับ NDI (อาจถามรหัสผ่านของ Mac ตอนพิมพ์จะไม่ขึ้นตัวอักษร)</p>
-    <div class="cmd"><pre>brew install --cask libndi</pre><button type="button">คัดลอก</button></div>
-
-    <p><b>1.4</b> ดาวน์โหลดสคริปต์</p>
-    <div class="cmd"><pre id="download"></pre><button type="button">คัดลอก</button></div>
+    <p>เปิดโปรแกรม <b>Terminal</b> (กด ⌘ + Space แล้วพิมพ์ Terminal) กดคัดลอก วางใน Terminal แล้วกด Enter</p>
+    <div class="cmd"><pre id="install"></pre><button type="button">คัดลอก</button></div>
+    <ul>
+      <li>ดาวน์โหลดประมาณ 300 MB ไม่ต้องใช้ Homebrew</li>
+      <li>ถ้าหน้าต่างติดตั้ง NDI เปิดขึ้น ให้กดติดตั้งจนจบ ใส่รหัสผ่าน Mac แล้วกลับมากด Enter ใน Terminal</li>
+      <li>การเช็คครั้งแรกอาจใช้หลายนาที <b>อย่ากด Ctrl + C</b></li>
+      <li>จบเมื่อขึ้นว่า <code>ติดตั้งครบแล้ว</code></li>
+    </ul>
   </section>
 
-  <section>
+  <section id="start">
     <h2>2. รัน (ทำทุกครั้งที่จะใช้กล้อง)</h2>
     <div class="cmd"><pre id="run"></pre><button type="button">คัดลอก</button></div>
     <ul>
-      <li>ครั้งแรกจะดาวน์โหลดและสร้างส่วนเสริมเพิ่ม ใช้เวลาหลายนาที</li>
-      <li>พร้อมใช้เมื่อขึ้นว่า <code>กำลังรับภาพ</code></li>
+      <li>ถ้าไม่ขึ้นคำว่า <code>ภาพหยุด</code> ภายในครึ่งนาที แปลว่าได้ภาพแล้ว</li>
+      <li>ถ้า macOS ถามให้ Terminal ค้นหาอุปกรณ์ในเครือข่าย กด <b>Allow</b></li>
       <li>เปิดหน้าต่าง Terminal ค้างไว้ตลอดที่ใช้ หยุดด้วย Ctrl + C</li>
     </ul>
   </section>
@@ -87,6 +83,9 @@
     <h2>ถ้าใช้ไม่ได้</h2>
     <ul>
       <li><b>เว็บขึ้นว่า “ต่อ go2rtc ไม่ได้”</b> สคริปต์ยังไม่ได้รัน ทำข้อ 2</li>
+      <li><b>ขึ้นว่า “ยังติดตั้งไม่ครบ”</b> รันคำสั่งข้อ 1 อีกครั้ง ของที่มีแล้วจะไม่โหลดซ้ำ</li>
+      <li><b>ขึ้นว่า “ต้องมี Command Line Tools”</b> รันคำสั่งนี้ กดติดตั้ง แล้วทำข้อ 1 ใหม่
+        <div class="cmd"><pre>xcode-select --install</pre><button type="button">คัดลอก</button></div></li>
       <li><b>Terminal ขึ้นว่า “ไม่พบ … ในรายการที่ค้นเจอ” หรือ “ภาพหยุด” ซ้ำๆ</b>
         <ul>
           <li>เช็คว่า IP ถูก กล้องเปิด NDI อยู่ และ Mac อยู่เครือข่ายเดียวกับกล้อง</li>
@@ -101,6 +100,7 @@
 </main>
 <script>
 const KEY = 'sgtbs-ndi-ips';
+const DEFAULT_IPS = '192.168.5.161 192.168.5.162';
 const $ = id => document.getElementById(id);
 const input = $('ips');
 
@@ -130,8 +130,10 @@ function draw() {
 
   // the address this page came from, so that a copy of the site downloads its own script
   const at = f => new URL('ndi/' + f, location.href).href;
-  $('download').textContent = `mkdir -p ~/sgt-ndi && cd ~/sgt-ndi && curl -fsSL -O ${at('start.command')} -O ${at('go2rtc.yaml')}`;
-  $('run').textContent = `cd ~/sgt-ndi && bash start.command ${ready ? good.join(' ') : '<IP กล้อง>'}`;
+  const files = ['setup.command', 'start.command', 'go2rtc.yaml'].map(f => `-O ${at(f)}`).join(' ');
+  // /bin/bash: the one macOS ships, whatever else is on the PATH
+  $('install').textContent = `mkdir -p ~/sgt-ndi && cd ~/sgt-ndi && curl -fsSL ${files} && /bin/bash setup.command`;
+  $('run').textContent = `cd ~/sgt-ndi && /bin/bash start.command ${ready ? good.join(' ') : '<IP กล้อง>'}`;
   $('run').nextElementSibling.disabled = !ready;
 
   const n = ready ? good.length : 1;
@@ -159,7 +161,8 @@ document.addEventListener('click', async e => {
   setTimeout(() => { button.textContent = 'คัดลอก'; }, 1500);
 });
 
-try { input.value = localStorage.getItem(KEY) || ''; } catch {}
+input.value = DEFAULT_IPS;
+try { input.value = localStorage.getItem(KEY) || DEFAULT_IPS; } catch {}
 input.oninput = () => {
   try { localStorage.setItem(KEY, input.value); } catch {}
   draw();
