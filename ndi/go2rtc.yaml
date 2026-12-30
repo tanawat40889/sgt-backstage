@@ -1,0 +1,11 @@
+# go2rtc for NDI cameras: start.sh writes the streams list into a copy of this file.
+# Everything listens on this computer only. The exec module is left out on purpose: with
+# origin "*" any web page could otherwise ask go2rtc to run a program here.
+app:
+  modules: [api, ws, rtsp, mp4]
+api:
+  listen: "127.0.0.1:1984"
+  origin: "*"
+  allow_paths: [/api/ws]
+rtsp:
+  listen: "127.0.0.1:8554"

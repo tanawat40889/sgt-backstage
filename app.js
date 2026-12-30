@@ -1105,7 +1105,11 @@ async function setUrl(s, url) {
 
 // only ever the host: names are shown on every screen and sent to the remotes
 const streamName = url => {
-  if (isRtsp(url)) return rtspParts(url).rest.split(/[/?#]/)[0] || 'IP';
+  if (isRtsp(url)) {
+    const [host, ...path] = rtspParts(url).rest.split(/[?#]/)[0].split('/');
+    // cameras relayed on this computer (ndi.html) all share one host, so they go by their path
+    return (/^(127\.0\.0\.1|localhost)(:|$)/i.test(host) && path.filter(Boolean).pop()) || host || 'IP';
+  }
   try { return new URL(url).host; } catch { return 'IP'; }
 };
 
@@ -3484,7 +3488,8 @@ async function openAddMenu(btn, onPick, withEmpty) {
   }
 
   // a network address typed in (see streamForm)
-  items.push(menuSection('stream', 'IP (URL)', [streamForm(onPick, m)]));
+  const ndiHelp = Object.assign(el('a', 'helpLink', 'กล้อง NDI? ดูคู่มือต่อกล้อง'), { href: 'ndi.html', target: '_blank', rel: 'noopener' });
+  items.push(menuSection('stream', 'IP (URL)', [streamForm(onPick, m), ndiHelp]));
 
   // there is no media/ folder to drop files into here, so they are brought in from this menu
   if (IN_BROWSER) items.push(menuItem('+', 'เพิ่มไฟล์จากเครื่อง…', () => addMediaFiles(btn, onPick, withEmpty)));

@@ -24,6 +24,7 @@ Folder mode requires Chrome or Edge on desktop (File System Access API); other b
 - `index.html` + `app.js` + `style.css`: the control page. Almost all logic lives in `app.js`, organised in `/* ---------- section ---------- */` blocks.
 - `output.html`: the projector window. It has no logic of its own: the control page opens it with `window.open`, the page calls `opener.outputReady(window)`, and from then on the control page builds DOM directly inside it (`stages.out`).
 - `countdown.html`, `remote.html`: standalone pages for other devices. They only talk to the control page through the "room" (below).
+- `ndi.html` + `ndi/`: how to connect NDI cameras, which a browser cannot read. The page (linked from the add menu's "IP (URL)" section) builds copyable Terminal commands; `ndi/start.command` runs on the operator's Mac (bash 3.2): GStreamer's `ndisrc` (plugin built on first run; needs the `libndi` runtime) encodes each camera to H.264 and pushes it into go2rtc, and the app reads `rtsp://127.0.0.1:8554/camN` like any rtsp camera. `ndi/go2rtc.yaml` must keep the `exec` / `ffmpeg` modules out: with `origin: "*"` any web page can talk to that socket. `NDI_TEST=1` sends test pictures instead of cameras. Never yet run against a real NDI camera or on a Mac.
 - `ipad-test.html`: a temporary, unlinked page that checks on a real iPad what the app would need (output window, sound, browser storage, touch). Delete it once the iPad question is settled.
 
 ### Project = a folder on disk

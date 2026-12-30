@@ -542,6 +542,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 #addMenu .streamForm { display: flex; gap: 6px; padding: 4px 8px 8px; }
 #addMenu .streamForm input { flex: 1; min-width: 0; font-size: 12px; padding: 6px 8px; }
 #addMenu .streamForm button { width: auto; flex-shrink: 0; justify-content: center; }
+#addMenu .helpLink { display: block; padding: 0 8px 8px; font-size: 12px; color: var(--text-dim); }
 #addMenu .secHead .n { font-weight: 400; font-variant-numeric: tabular-nums; }
 #addMenu .sec.closed .arrow { transform: rotate(-90deg); }
 #addMenu .sec.closed .secBody { display: none; }
