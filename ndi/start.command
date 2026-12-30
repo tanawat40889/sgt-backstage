@@ -75,8 +75,12 @@ if [ -z "$GO2RTC" ]; then
   arch=amd64
   [ "$(uname -m)" = arm64 ] && arch=arm64
   say "ดาวน์โหลด go2rtc..."
-  curl -fL "https://github.com/AlexxIT/go2rtc/releases/latest/download/go2rtc_mac_$arch.zip" -o go2rtc.zip &&
-    unzip -o -q go2rtc.zip go2rtc && rm go2rtc.zip && chmod +x go2rtc || die "ดาวน์โหลด go2rtc ไม่สำเร็จ"
+  # releases are .tar.gz named go2rtc_darwin_*: whatever the file inside is called, keep it as go2rtc
+  work=$(mktemp -d) &&
+    curl -fL "https://github.com/AlexxIT/go2rtc/releases/latest/download/go2rtc_darwin_$arch.tar.gz" -o "$work/go2rtc.tgz" &&
+    tar -xzf "$work/go2rtc.tgz" -C "$work" &&
+    found=$(find "$work" -type f -name 'go2rtc*' ! -name '*.tgz' | head -n 1) &&
+    mv "$found" go2rtc && chmod +x go2rtc && rm -rf "$work" || die "ดาวน์โหลด go2rtc ไม่สำเร็จ"
   GO2RTC=$HERE/go2rtc
 fi
 
