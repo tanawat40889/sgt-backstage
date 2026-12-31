@@ -1131,6 +1131,8 @@ function shotNode(shot, mode) {
   // playlist shots play their audio files one after another instead of all at once
   const songs = isList(shot) ? [] : null;
 
+  const slides = slidesOf(shot);
+
   shot.sources.forEach((s, k) => {
     if (s.type === 'audio' || s.type === 'mic') {
       const inList = songs && s.type === 'audio';
@@ -1201,6 +1203,7 @@ function shotNode(shot, mode) {
     }
     const box = el('div', 'src');
     box.dataset.src = s.id;
+    if (slides.length > 1 && slides.includes(s)) box.classList.add('slide');
     // first source in the list is on top
     box.style.zIndex = shot.sources.length - k;
     const view = el('div', 'view');
@@ -1227,6 +1230,12 @@ function shotNode(shot, mode) {
   const list = songs?.filter(Boolean) ?? [];
   if (mode === 'live' && list.length) n._start = () => { n._pl = runPlaylist(list, shot.playlist ? shot.cross ?? 3 : 0, () => !!shot.plLoop); };
 
+  if (slides.length > 1) {
+    n.dataset.slides = shot.id;
+    // set before the scene is on screen, so that all its pictures never flash at once
+    showSlide(n, shot, mode);
+    if (mode === 'pv') note(`⟳ วนภาพ ${slides.length} ภาพ`);
+  }
   n.append(tags);
   return n;
 }
@@ -1311,6 +1320,46 @@ function go() {
   // the start positions picked on Preview have now been used
   starts.clear();
   mark();
+}
+
+/* ---------- picture loop: a scene's pictures take turns ---------- */
+
+const SLIDE_SEC = 5;
+const SLIDE_FADE = 1;
+// when each looping scene on Live began: Output, and any copy rebuilt later, follow the same clock
+const slideStart = new Map();
+
+const slidesOf = shot => (shot?.slides ? shot.sources.filter(s => s.type === 'image') : []);
+
+// show one picture of the loop in this copy of the scene, and hide the others
+function showSlide(node, shot, mode) {
+  // a picture whose file is missing has no box, and takes no turn
+  const boxes = slidesOf(shot).map(s => node.querySelector(`:scope > [data-src="${s.id}"]`)).filter(Boolean);
+  if (!boxes.length) return;
+  const sec = shot.slideSec ?? SLIDE_SEC;
+  let k;
+  if (mode === 'pv') {
+    // Preview holds still, on the picture being edited so that it can be placed
+    k = Math.max(0, boxes.findIndex(b => edit?.shotId === shot.id && b.dataset.src === edit.srcId));
+  } else {
+    if (!slideStart.has(shot.id)) slideStart.set(shot.id, performance.now());
+    k = Math.floor((performance.now() - slideStart.get(shot.id)) / (sec * 1000)) % boxes.length;
+  }
+  node.style.setProperty('--fade', mode === 'pv' ? '0s' : `${Math.min(shot.slideFade ?? SLIDE_FADE, sec)}s`);
+  boxes.forEach((b, i) => b.classList.toggle('slideOff', i !== k));
+}
+
+function slideTick() {
+  if (!cur) return;
+  // a scene that has left Live starts from its first picture next time
+  for (const id of slideStart.keys()) if (!stages.live?.cur.includes(id)) slideStart.delete(id);
+  for (const [mode, st] of Object.entries(stages)) {
+    // a scene that is fading out keeps the picture it had
+    for (const node of st.el.querySelectorAll('.lyr[data-slides]:not([data-out])')) {
+      const shot = findShot(node.dataset.slides);
+      if (shot) showSlide(node, shot, mode);
+    }
+  }
 }
 
 /* ---------- blackout: output to black, sound faded out ---------- */
@@ -1804,6 +1853,9 @@ function outputReady(w) {
   $('outBtn').textContent = 'ปิดจอ Output';
   $('fullBtn').hidden = false;
   attachOutput();
+  // this window stays visible on the projector, so its timer keeps time even when the control
+  // page is minimised and the browser slows that page's own timers down
+  w.setInterval(slideTick, 200);
 }
 
 function outputClosed() {
@@ -2483,6 +2535,7 @@ function teamState(list, pos) {
 }
 
 function countdownTick() {
+  slideTick();
   // with several files live, count down the one that ends last
   let best = null;
   let bestEl = null;
@@ -3128,6 +3181,14 @@ function renderInspBody() {
   $('plLoop').checked = !!shot.plLoop;
   if (document.activeElement !== $('plCross')) $('plCross').value = shot.cross ?? 3;
 
+  $('slGrp').hidden = shot.sources.filter(s => s.type === 'image').length < 2;
+  $('slOn').checked = !!shot.slides;
+  $('slSec').disabled = $('slFade').disabled = !shot.slides;
+  if (document.activeElement !== $('slSec')) $('slSec').value = shot.slideSec ?? SLIDE_SEC;
+  if (document.activeElement !== $('slFade')) $('slFade').value = shot.slideFade ?? SLIDE_FADE;
+  // Preview shows the picture picked here
+  slideTick();
+
   // the Sources button shows the selected source; the full list opens from it
   const k = shot.sources.findIndex(x => x.id === edit.srcId);
   const picked = shot.sources[k];
@@ -3285,8 +3346,11 @@ async function addSource(shot, def) {
   if (def.src) await loadUrl(def.src);
   const s = newSource(cur.data.canvas, def);
   levelOf(s);
-  // pictures go on top, in front; sounds go last, so a playlist grows in play order
-  if (VISUAL.includes(s.type)) shot.sources.unshift(s);
+  // pictures go on top, in front; sounds go last, so a playlist grows in play order, and so
+  // does a picture loop
+  const last = shot.slides && s.type === 'image' ? shot.sources.map(x => x.type).lastIndexOf('image') : -1;
+  if (last >= 0) shot.sources.splice(last + 1, 0, s);
+  else if (VISUAL.includes(s.type)) shot.sources.unshift(s);
   else shot.sources.push(s);
   edit.srcId = s.id;
   await shotChanged(shot);
@@ -3927,6 +3991,26 @@ $('menuBtn').onclick = () => {
   placeMenu($('menuBtn').getBoundingClientRect());
 };
 
+$('slOn').onchange = guard(async () => {
+  const shot = editShot();
+  // Each picture added went on top of the list. The first time the loop is turned on, turn
+  // them over, so that the list reads, and plays, in the order they were added.
+  if ($('slOn').checked && shot.slides === undefined) {
+    const pictures = shot.sources.filter(s => s.type === 'image').reverse();
+    shot.sources = shot.sources.map(s => (s.type === 'image' ? pictures.shift() : s));
+  }
+  shot.slides = $('slOn').checked;
+  await shotChanged(shot);
+});
+for (const [id, key, min, max, def] of [['slSec', 'slideSec', 1, 600, SLIDE_SEC], ['slFade', 'slideFade', 0, 10, SLIDE_FADE]]) {
+  $(id).onchange = guard(async () => {
+    const v = $(id).value === '' ? NaN : Number($(id).value);
+    // no rebuild: the next tick reads the new time, and whatever else is playing goes on
+    editShot()[key] = Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : def;
+    await save();
+    renderInsp();
+  });
+}
 $('plOn').onchange = guard(async () => {
   const shot = editShot();
   if ($('plOn').checked) {

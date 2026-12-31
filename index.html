@@ -150,6 +150,11 @@
             <label title="ช่วงที่เพลงเก่ากับเพลงใหม่เล่นซ้อนกัน">Cross<input id="plCross" type="number" min="0" max="30" step="0.5">วิ</label>
             <label title="เล่นเพลงต่อกัน จบเพลงสุดท้ายแล้วกลับไปเพลงแรก (ถ้าไม่ติ๊ก Playlist จะเล่นต่อกันแบบไม่ cross)"><input id="plLoop" type="checkbox">Loop</label>
           </div>
+          <div id="slGrp" class="line wrap" hidden>
+            <label title="ให้ภาพใน scene นี้ขึ้นทีละภาพตามลำดับ source แล้ววนไปเรื่อยๆ (เริ่มเมื่อขึ้น Live)"><input id="slOn" type="checkbox">วนภาพ</label>
+            <label title="เวลาที่แต่ละภาพค้างบนจอ">ภาพละ<input id="slSec" type="number" min="1" max="600" step="1">วิ</label>
+            <label title="เวลาที่ภาพเก่าจางเป็นภาพใหม่ ใส่ 0 ถ้าอยากให้ตัดทันที">Fade<input id="slFade" type="number" min="0" max="10" step="0.5">วิ</label>
+          </div>
           <div class="line opt">
             <button id="splitBtn" hidden title="วาง 2 ภาพแรกของ scene ให้กลืนกันตรงกลาง: ซ้ายขวา บนล่าง หรือเฉียง">แบ่ง 2 จอ ▾</button>
             <div id="cueGrp" hidden>

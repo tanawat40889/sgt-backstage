@@ -192,6 +192,9 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 #liveStage { box-shadow: 0 0 0 1px rgba(255,77,109,.55), 0 14px 40px rgba(0,0,0,.55); }
 .stage .lyr { position: absolute; inset: 0; }
 .stage .src { position: absolute; overflow: hidden; display: flex; align-items: center; justify-content: center; container-type: size; }
+/* a picture loop: ease-out coming in and ease-in going out, so the screen does not dip in between */
+.stage .src.slide { transition: opacity var(--fade, 0s) ease-out; }
+.stage .src.slide.slideOff { opacity: 0; pointer-events: none; transition-timing-function: ease-in; }
 .stage .view { position: relative; flex: none; overflow: hidden; width: min(100cqw, 100cqh * var(--a, 1.7778)); aspect-ratio: var(--a, 1.7778); }
 .stage .view > * { position: absolute; display: block; object-fit: fill; }
 /* status labels sit in the corner, one row per layer, so they never cover each other */
@@ -452,7 +455,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 /* a row whose buttons are all hidden takes no room */
 #insp .line.opt:not(:has(> :not([hidden]))) { display: none; }
 #insp label { display: flex; align-items: center; gap: 5px; color: var(--text-dim); }
-#loopLbl, #plGrp label, #levelGrp label { color: var(--text); }
+#loopLbl, #plGrp label, #slGrp label, #levelGrp label { color: var(--text); }
 #insp input, #geomPanel input {
   font: inherit;
   color: var(--text);
