@@ -1232,6 +1232,14 @@ function shotNode(shot, mode) {
 
   if (slides.length > 1) {
     n.dataset.slides = shot.id;
+    // the pictures blend in a group of their own (see .slideGroup), at the height of the top one
+    const boxes = [...n.querySelectorAll(':scope > .src.slide')];
+    if (boxes.length) {
+      const group = el('div', 'slideGroup');
+      group.style.zIndex = Math.max(...boxes.map(b => Number(b.style.zIndex)));
+      group.append(...boxes);
+      n.append(group);
+    }
     // set before the scene is on screen, so that all its pictures never flash at once
     showSlide(n, shot, mode);
     if (mode === 'pv') note(`⟳ วนภาพ ${slides.length} ภาพ`);
@@ -1325,7 +1333,9 @@ function go() {
 /* ---------- picture loop: a scene's pictures take turns ---------- */
 
 const SLIDE_SEC = 5;
-const SLIDE_FADE = 1;
+const SLIDE_FADE = 1.5;
+// how often the loop looks at the clock: often enough that every turn lasts the same to the eye
+const SLIDE_TICK = 50;
 // when each looping scene on Live began: Output, and any copy rebuilt later, follow the same clock
 const slideStart = new Map();
 
@@ -1334,7 +1344,7 @@ const slidesOf = shot => (shot?.slides ? shot.sources.filter(s => s.type === 'im
 // show one picture of the loop in this copy of the scene, and hide the others
 function showSlide(node, shot, mode) {
   // a picture whose file is missing has no box, and takes no turn
-  const boxes = slidesOf(shot).map(s => node.querySelector(`:scope > [data-src="${s.id}"]`)).filter(Boolean);
+  const boxes = slidesOf(shot).map(s => node.querySelector(`[data-src="${s.id}"]`)).filter(Boolean);
   if (!boxes.length) return;
   const sec = shot.slideSec ?? SLIDE_SEC;
   let k;
@@ -1346,7 +1356,11 @@ function showSlide(node, shot, mode) {
     k = Math.floor((performance.now() - slideStart.get(shot.id)) / (sec * 1000)) % boxes.length;
   }
   node.style.setProperty('--fade', mode === 'pv' ? '0s' : `${Math.min(shot.slideFade ?? SLIDE_FADE, sec)}s`);
-  boxes.forEach((b, i) => b.classList.toggle('slideOff', i !== k));
+  const next = mode === 'pv' ? -1 : (k + 1) % boxes.length;
+  boxes.forEach((b, i) => {
+    b.classList.toggle('slideOff', i !== k);
+    b.classList.toggle('slideNext', i !== k && i === next);
+  });
 }
 
 function slideTick() {
@@ -1855,7 +1869,7 @@ function outputReady(w) {
   attachOutput();
   // this window stays visible on the projector, so its timer keeps time even when the control
   // page is minimised and the browser slows that page's own timers down
-  w.setInterval(slideTick, 200);
+  w.setInterval(slideTick, SLIDE_TICK);
 }
 
 function outputClosed() {
@@ -2535,7 +2549,6 @@ function teamState(list, pos) {
 }
 
 function countdownTick() {
-  slideTick();
   // with several files live, count down the one that ends last
   let best = null;
   let bestEl = null;
@@ -4152,6 +4165,7 @@ $('askDlg').onclick = e => { if (e.target === $('askDlg')) askDone?.(false); };
 $('askDlg').addEventListener('close', () => askDone?.(false));
 
 setInterval(countdownTick, 200);
+setInterval(slideTick, SLIDE_TICK);
 
 // neither library is needed to run a show, so load them without holding up the page
 loadScript(PEERJS_URL).then(startPeer, () => setPeerState('nolib'));

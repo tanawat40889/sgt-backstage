@@ -192,9 +192,16 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 #liveStage { box-shadow: 0 0 0 1px rgba(255,77,109,.55), 0 14px 40px rgba(0,0,0,.55); }
 .stage .lyr { position: absolute; inset: 0; }
 .stage .src { position: absolute; overflow: hidden; display: flex; align-items: center; justify-content: center; container-type: size; }
-/* a picture loop: ease-out coming in and ease-in going out, so the screen does not dip in between */
-.stage .src.slide { transition: opacity var(--fade, 0s) ease-out; }
-.stage .src.slide.slideOff { opacity: 0; pointer-events: none; transition-timing-function: ease-in; }
+/* A picture loop. The pictures are added together (plus-lighter) in a group of their own, and both
+   follow the same curve, so the one leaving and the one arriving always make exactly one picture:
+   no dip towards black in the middle. The next one in line is kept just above 0, on a layer of its
+   own, so that it is already decoded and drawn when its fade begins; only that one, so that a long
+   loop costs no more than a short one. */
+.stage .slideGroup { position: absolute; inset: 0; isolation: isolate; pointer-events: none; }
+.stage .src.slide { mix-blend-mode: plus-lighter; pointer-events: auto; transition: opacity var(--fade, 0s) ease-in-out; }
+.stage .src.slide:not(.slideOff) { will-change: opacity; }
+.stage .src.slide.slideOff { opacity: 0; pointer-events: none; }
+.stage .src.slide.slideNext { opacity: .001; will-change: opacity; }
 .stage .view { position: relative; flex: none; overflow: hidden; width: min(100cqw, 100cqh * var(--a, 1.7778)); aspect-ratio: var(--a, 1.7778); }
 .stage .view > * { position: absolute; display: block; object-fit: fill; }
 /* status labels sit in the corner, one row per layer, so they never cover each other */
