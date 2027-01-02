@@ -781,6 +781,7 @@ async function renderProject() {
   const { dir, fh, data } = cur;
   document.title = `${data.name} — SGT Backstage`;
   $('projName').textContent = data.name;
+  showInsp(false);
   $('projPath').textContent = `${dir.name}/${fh.name}`;
   $('project').style.setProperty('--ar', data.canvas.width / data.canvas.height);
 
@@ -2274,7 +2275,7 @@ function shotTile(i, shot) {
   };
 
   if (shot) {
-    t.ondblclick = renameShot;
+    t.ondblclick = () => showInsp(true);
     // dragged along its row to reorder, or onto another layer's row to move it there
     t.draggable = true;
     t.ondragstart = e => sceneDragStart(e, t, i, shot);
@@ -2539,6 +2540,8 @@ async function addShot(i, def) {
   await save();
   renderLayers();
   selectShot(i, shot.id);
+  // an empty scene is there to be filled, which is done in the panel
+  if (!def) showInsp(true);
 }
 
 // Ask before deleting; resolves true only when the user presses "ลบ".
@@ -2584,6 +2587,7 @@ async function removeShot(i, id) {
 }
 
 function renameShot() {
+  showInsp(true);
   $('shotName').focus();
   $('shotName').select();
 }
@@ -3415,6 +3419,13 @@ function downloadCueExample() {
 }
 
 /* ---------- inspector (the shot being edited) ---------- */
+
+// folded away until asked for, so that running a show has the whole width
+function showInsp(on) {
+  $('insp').hidden = !on;
+  $('inspBtn').classList.toggle('on', on);
+  $('inspBtn').setAttribute('aria-expanded', on);
+}
 
 const editShot = () => (edit && findShot(edit.shotId)) || null;
 const editSrc = () => editShot()?.sources.find(s => s.id === edit.srcId) ?? null;
@@ -4637,6 +4648,13 @@ setInterval(slideTick, SLIDE_TICK);
 // neither library is needed to run a show, so load them without holding up the page
 loadScript(PEERJS_URL).then(startPeer, () => setPeerState('nolib'));
 loadScript(QR_URL).then(() => { if (!$('cdPanel').hidden) renderCdPanel(); }, e => console.error(e));
+
+$('inspBtn').onclick = () => {
+  showInsp($('insp').hidden);
+  // Space and Enter are GO again, not another press of this button
+  $('inspBtn').blur();
+};
+$('inspClose').onclick = () => showInsp(false);
 
 $('srcBtn').onclick = () => {
   if (!$('addMenu').hidden && $('addMenu').dataset.kind === 'src') $('addMenu').hidden = true;

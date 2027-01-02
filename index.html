@@ -73,6 +73,7 @@
     <div class="actions">
       <button id="themeTopBtn" title="โหมดมืด / สว่าง และสีของเว็บ">◐ ธีม</button>
       <button id="tpToggle" class="on" title="แสดง / ซ่อนแถบเลื่อนเพลงและ bookmark">แถบเวลา ▴</button>
+      <button id="inspBtn" aria-expanded="false" title="เปิด / ปิดแผงแก้ไข scene ด้านขวา (หรือดับเบิลคลิกที่ scene)">แก้ไข scene</button>
       <button id="roomBtn" title="รหัสเชื่อมต่อของเครื่องนี้ ใช้กรอกในหน้า Countdown หรือ Remote บนเครื่องอื่น"></button>
       <button id="cdBtn" title="ลิงก์และ QR ของหน้า Countdown และ Remote">Countdown · Remote</button>
       <button id="fullBtn" hidden title="ให้จอ Output เต็มจอ ไม่มีแถบ URL (กด Esc บนจอ Output เพื่อออก)">⛶ Output เต็มจอ</button>
@@ -106,7 +107,7 @@
   </section>
 
   <div id="transport" class="off">
-    <div id="tpSide" title="แถบเวลาตามเพลง / วิดีโอของอันไหน: Preview = scene ที่เลือกในช่องแก้ไข (ตั้งจุดเริ่มก่อนกด GO) · Live = ที่กำลังเล่นบนจอ Live">
+    <div id="tpSide" title="แถบเวลาตามเพลง / วิดีโอของอันไหน: Preview = scene ที่เลือกไว้ (ตั้งจุดเริ่มก่อนกด GO) · Live = ที่กำลังเล่นบนจอ Live">
       <button data-b="pv">Preview</button><button data-b="live">Live</button>
     </div>
     <span id="tpMode"></span>
@@ -129,87 +130,87 @@
 
   <div id="deck">
     <section id="layers"></section>
-
-    <aside id="insp">
-      <div id="inspEmpty">
-        <b>แก้ไข scene</b>
-        <span>คลิก scene ทางซ้ายเพื่อแก้ไข</span>
-      </div>
-      <div id="inspBody" hidden>
-        <div class="card">
-          <div class="cardHead">Scene</div>
-          <div class="fields">
-            <label class="fld full"><span class="cap">ชื่อ</span><input id="shotName" type="text" autocomplete="off"></label>
-            <label class="fld full" title="โน้ตสำหรับทีมงาน แสดงข้างป้าย Preview / Live และบน Remote ไม่ขึ้นจอ Output"><span class="cap">โน้ต</span><input id="shotNote" type="text" autocomplete="off" placeholder="เช่น รอพิธีกรพูดจบ"></label>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="cardHead">Sources</div>
-          <div class="line">
-            <button id="srcBtn" title="เลือก source ที่จะตั้งค่า เรียงลำดับ หรือลบ"></button>
-            <button id="addSrcBtn">+ เพิ่ม</button>
-          </div>
-          <div id="plGrp" class="line wrap" hidden>
-            <label title="เล่นเพลงและวิดีโอใน scene นี้ต่อกันตามลำดับ source แทนการเล่นพร้อมกัน ตอนเล่นเพลงจะขึ้นภาพคู่เพลง"><input id="plOn" type="checkbox">Playlist</label>
-            <label title="ช่วงที่รายการเก่ากับรายการใหม่เล่นซ้อนกัน">Cross<input id="plCross" type="number" min="0" max="30" step="0.5">วิ</label>
-            <label title="เล่นต่อกัน จบรายการสุดท้ายแล้วกลับไปรายการแรก (ถ้าไม่ติ๊ก Playlist จะเล่นต่อกันแบบไม่ cross)"><input id="plLoop" type="checkbox">Loop</label>
-          </div>
-          <div id="slGrp" class="line wrap" hidden>
-            <label title="ให้ภาพใน scene นี้ขึ้นทีละภาพตามลำดับ source แล้ววนไปเรื่อยๆ (เริ่มเมื่อขึ้น Live)"><input id="slOn" type="checkbox">วนภาพ</label>
-            <label title="เวลาที่แต่ละภาพค้างบนจอ">ภาพละ<input id="slSec" type="number" min="1" max="600" step="1">วิ</label>
-            <label title="เวลาที่ภาพเก่าจางเป็นภาพใหม่ ใส่ 0 ถ้าอยากให้ตัดทันที">Fade<input id="slFade" type="number" min="0" max="10" step="0.5">วิ</label>
-          </div>
-          <div class="line opt">
-            <button id="splitBtn" hidden title="วาง 2 ภาพแรกของ scene ให้กลืนกันตรงกลาง: ซ้ายขวา บนล่าง หรือเฉียง">แบ่ง 2 จอ ▾</button>
-            <div id="cueGrp" hidden>
-              <button id="cueBtn" title="cue ของแต่ละทีม (JSON)"></button>
-              <input id="cueFile" type="file" accept=".json,application/json" hidden>
-            </div>
-          </div>
-        </div>
-
-        <div id="srcSet" class="card none">
-          <div class="cardHead">Source ที่เลือก</div>
-          <div class="line">
-            <input id="srcName" type="text" autocomplete="off" title="ชื่อ source (แก้ได้)" placeholder='กด "+ เพิ่ม" เพื่อใส่ source'>
-            <label id="loopLbl" title="เล่นจบแล้วเริ่มใหม่ไปเรื่อยๆ (เสียงจะค่อยๆ เบาลงก่อนวนกลับ แล้วค่อยๆ ดังขึ้น) วิดีโอที่ติ๊กไว้ใน Playlist จะวนเป็นพื้นหลัง ไม่อยู่ในคิว" hidden><input id="loopOn" type="checkbox">Loop</label>
-          </div>
-          <div id="coverGrp" class="line" hidden>
-            <span id="coverInfo" class="dim"></span>
-            <button id="coverBtn" title="เลือกเฟรมของวิดีโอนี้มาเป็นภาพบนปุ่ม scene">เลือกภาพปก…</button>
-          </div>
-          <div id="picGrp" class="line" hidden>
-            <label title="ภาพที่ขึ้นบนจอตอนเล่นเพลงนี้">ภาพคู่<select id="songPic"></select></label>
-          </div>
-          <div id="urlGrp" class="line" hidden>
-            <label title="ลิงก์ของสตรีมนี้ แก้แล้วกด Enter ภาพจะเปลี่ยนทันทีทั้ง Preview, Live และ Output">URL<input id="srcUrl" type="url" spellcheck="false" autocomplete="off"></label>
-          </div>
-          <div id="pdfNav" class="line" hidden>
-            <button id="pdfPrev" title="หน้าก่อน (← หรือ PageUp)">◀</button>
-            <label>หน้า<input id="pdfPage" type="number" min="1"></label>
-            <span id="pdfCount" class="dim"></span>
-            <button id="pdfNext" title="หน้าถัดไป (→ หรือ PageDown)">▶</button>
-          </div>
-          <div id="trimGrp" class="line wrap" hidden title="ตัดช่วงต้นหรือท้ายของไฟล์ออก (วินาที) ไฟล์จริงไม่ถูกแก้">
-            <label>ตัดหน้า<input id="trimIn" type="number" min="0" step="0.5">วิ</label>
-            <label>ตัดท้าย<input id="trimOut" type="number" min="0" step="0.5">วิ</label>
-            <span id="trimLen" class="dim"></span>
-          </div>
-          <div id="levelGrp" class="line wrap" hidden>
-            <label title="ปรับเสียงของไฟล์นี้ให้ดังเท่ากับเพลงและวิดีโออื่นๆ (ไฟล์จริงไม่ถูกแก้)"><input id="lvlAcross" type="checkbox">ทุกไฟล์ดังเท่ากัน</label>
-            <label id="lvlWithinLbl" title="ปรับเสียงภายในไฟล์นี้ ให้ท่อนเบากับท่อนดังดังเท่ากันตลอด"><input id="lvlWithin" type="checkbox">เท่ากันตลอดไฟล์</label>
-          </div>
-          <span id="lvlInfo" class="dim"></span>
-          <span id="noGeom" class="dim" hidden>source เสียง ไม่มีการตั้งค่าตำแหน่ง</span>
-          <div class="line opt">
-            <button id="geomBtn" hidden title="ตำแหน่ง ขนาด crop ขอบจาง และมุมโค้งของ source นี้">ปรับภาพ ▾</button>
-            <span id="geomSum" class="dim"></span>
-          </div>
-        </div>
-      </div>
-    </aside>
   </div>
+
+  <aside id="insp" hidden>
+    <div class="inspHead"><b>แก้ไข scene</b><button id="inspClose" title="ปิดแผง">×</button></div>
+    <div id="inspEmpty">
+      <span>คลิก scene ทางซ้ายเพื่อแก้ไข</span>
+    </div>
+    <div id="inspBody" hidden>
+      <div class="card">
+        <div class="cardHead">Scene</div>
+        <div class="fields">
+          <label class="fld full"><span class="cap">ชื่อ</span><input id="shotName" type="text" autocomplete="off"></label>
+          <label class="fld full" title="โน้ตสำหรับทีมงาน แสดงข้างป้าย Preview / Live และบน Remote ไม่ขึ้นจอ Output"><span class="cap">โน้ต</span><input id="shotNote" type="text" autocomplete="off" placeholder="เช่น รอพิธีกรพูดจบ"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cardHead">Sources</div>
+        <div class="line">
+          <button id="srcBtn" title="เลือก source ที่จะตั้งค่า เรียงลำดับ หรือลบ"></button>
+          <button id="addSrcBtn">+ เพิ่ม</button>
+        </div>
+        <div id="plGrp" class="line wrap" hidden>
+          <label title="เล่นเพลงและวิดีโอใน scene นี้ต่อกันตามลำดับ source แทนการเล่นพร้อมกัน ตอนเล่นเพลงจะขึ้นภาพคู่เพลง"><input id="plOn" type="checkbox">Playlist</label>
+          <label title="ช่วงที่รายการเก่ากับรายการใหม่เล่นซ้อนกัน">Cross<input id="plCross" type="number" min="0" max="30" step="0.5">วิ</label>
+          <label title="เล่นต่อกัน จบรายการสุดท้ายแล้วกลับไปรายการแรก (ถ้าไม่ติ๊ก Playlist จะเล่นต่อกันแบบไม่ cross)"><input id="plLoop" type="checkbox">Loop</label>
+        </div>
+        <div id="slGrp" class="line wrap" hidden>
+          <label title="ให้ภาพใน scene นี้ขึ้นทีละภาพตามลำดับ source แล้ววนไปเรื่อยๆ (เริ่มเมื่อขึ้น Live)"><input id="slOn" type="checkbox">วนภาพ</label>
+          <label title="เวลาที่แต่ละภาพค้างบนจอ">ภาพละ<input id="slSec" type="number" min="1" max="600" step="1">วิ</label>
+          <label title="เวลาที่ภาพเก่าจางเป็นภาพใหม่ ใส่ 0 ถ้าอยากให้ตัดทันที">Fade<input id="slFade" type="number" min="0" max="10" step="0.5">วิ</label>
+        </div>
+        <div class="line opt">
+          <button id="splitBtn" hidden title="วาง 2 ภาพแรกของ scene ให้กลืนกันตรงกลาง: ซ้ายขวา บนล่าง หรือเฉียง">แบ่ง 2 จอ ▾</button>
+          <div id="cueGrp" hidden>
+            <button id="cueBtn" title="cue ของแต่ละทีม (JSON)"></button>
+            <input id="cueFile" type="file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+      </div>
+
+      <div id="srcSet" class="card none">
+        <div class="cardHead">Source ที่เลือก</div>
+        <div class="line">
+          <input id="srcName" type="text" autocomplete="off" title="ชื่อ source (แก้ได้)" placeholder='กด "+ เพิ่ม" เพื่อใส่ source'>
+          <label id="loopLbl" title="เล่นจบแล้วเริ่มใหม่ไปเรื่อยๆ (เสียงจะค่อยๆ เบาลงก่อนวนกลับ แล้วค่อยๆ ดังขึ้น) วิดีโอที่ติ๊กไว้ใน Playlist จะวนเป็นพื้นหลัง ไม่อยู่ในคิว" hidden><input id="loopOn" type="checkbox">Loop</label>
+        </div>
+        <div id="coverGrp" class="line" hidden>
+          <span id="coverInfo" class="dim"></span>
+          <button id="coverBtn" title="เลือกเฟรมของวิดีโอนี้มาเป็นภาพบนปุ่ม scene">เลือกภาพปก…</button>
+        </div>
+        <div id="picGrp" class="line" hidden>
+          <label title="ภาพที่ขึ้นบนจอตอนเล่นเพลงนี้">ภาพคู่<select id="songPic"></select></label>
+        </div>
+        <div id="urlGrp" class="line" hidden>
+          <label title="ลิงก์ของสตรีมนี้ แก้แล้วกด Enter ภาพจะเปลี่ยนทันทีทั้ง Preview, Live และ Output">URL<input id="srcUrl" type="url" spellcheck="false" autocomplete="off"></label>
+        </div>
+        <div id="pdfNav" class="line" hidden>
+          <button id="pdfPrev" title="หน้าก่อน (← หรือ PageUp)">◀</button>
+          <label>หน้า<input id="pdfPage" type="number" min="1"></label>
+          <span id="pdfCount" class="dim"></span>
+          <button id="pdfNext" title="หน้าถัดไป (→ หรือ PageDown)">▶</button>
+        </div>
+        <div id="trimGrp" class="line wrap" hidden title="ตัดช่วงต้นหรือท้ายของไฟล์ออก (วินาที) ไฟล์จริงไม่ถูกแก้">
+          <label>ตัดหน้า<input id="trimIn" type="number" min="0" step="0.5">วิ</label>
+          <label>ตัดท้าย<input id="trimOut" type="number" min="0" step="0.5">วิ</label>
+          <span id="trimLen" class="dim"></span>
+        </div>
+        <div id="levelGrp" class="line wrap" hidden>
+          <label title="ปรับเสียงของไฟล์นี้ให้ดังเท่ากับเพลงและวิดีโออื่นๆ (ไฟล์จริงไม่ถูกแก้)"><input id="lvlAcross" type="checkbox">ทุกไฟล์ดังเท่ากัน</label>
+          <label id="lvlWithinLbl" title="ปรับเสียงภายในไฟล์นี้ ให้ท่อนเบากับท่อนดังดังเท่ากันตลอด"><input id="lvlWithin" type="checkbox">เท่ากันตลอดไฟล์</label>
+        </div>
+        <span id="lvlInfo" class="dim"></span>
+        <span id="noGeom" class="dim" hidden>source เสียง ไม่มีการตั้งค่าตำแหน่ง</span>
+        <div class="line opt">
+          <button id="geomBtn" hidden title="ตำแหน่ง ขนาด crop ขอบจาง และมุมโค้งของ source นี้">ปรับภาพ ▾</button>
+          <span id="geomSum" class="dim"></span>
+        </div>
+      </div>
+    </div>
+  </aside>
 </main>
 
 <div id="addMenu" hidden></div>
