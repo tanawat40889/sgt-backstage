@@ -151,9 +151,9 @@
             <button id="addSrcBtn">+ เพิ่ม</button>
           </div>
           <div id="plGrp" class="line wrap" hidden>
-            <label title="เล่นไฟล์เสียงใน scene นี้ต่อกันตามลำดับ แทนการเล่นพร้อมกัน"><input id="plOn" type="checkbox">Playlist</label>
-            <label title="ช่วงที่เพลงเก่ากับเพลงใหม่เล่นซ้อนกัน">Cross<input id="plCross" type="number" min="0" max="30" step="0.5">วิ</label>
-            <label title="เล่นเพลงต่อกัน จบเพลงสุดท้ายแล้วกลับไปเพลงแรก (ถ้าไม่ติ๊ก Playlist จะเล่นต่อกันแบบไม่ cross)"><input id="plLoop" type="checkbox">Loop</label>
+            <label title="เล่นเพลงและวิดีโอใน scene นี้ต่อกันตามลำดับ source แทนการเล่นพร้อมกัน ตอนเล่นเพลงจะขึ้นภาพคู่เพลง"><input id="plOn" type="checkbox">Playlist</label>
+            <label title="ช่วงที่รายการเก่ากับรายการใหม่เล่นซ้อนกัน">Cross<input id="plCross" type="number" min="0" max="30" step="0.5">วิ</label>
+            <label title="เล่นต่อกัน จบรายการสุดท้ายแล้วกลับไปรายการแรก (ถ้าไม่ติ๊ก Playlist จะเล่นต่อกันแบบไม่ cross)"><input id="plLoop" type="checkbox">Loop</label>
           </div>
           <div id="slGrp" class="line wrap" hidden>
             <label title="ให้ภาพใน scene นี้ขึ้นทีละภาพตามลำดับ source แล้ววนไปเรื่อยๆ (เริ่มเมื่อขึ้น Live)"><input id="slOn" type="checkbox">วนภาพ</label>
@@ -173,7 +173,10 @@
           <div class="cardHead">Source ที่เลือก</div>
           <div class="line">
             <input id="srcName" type="text" autocomplete="off" title="ชื่อ source (แก้ได้)" placeholder='กด "+ เพิ่ม" เพื่อใส่ source'>
-            <label id="loopLbl" title="เล่นจบแล้วเริ่มใหม่ไปเรื่อยๆ (เสียงจะค่อยๆ เบาลงก่อนวนกลับ แล้วค่อยๆ ดังขึ้น)" hidden><input id="loopOn" type="checkbox">Loop</label>
+            <label id="loopLbl" title="เล่นจบแล้วเริ่มใหม่ไปเรื่อยๆ (เสียงจะค่อยๆ เบาลงก่อนวนกลับ แล้วค่อยๆ ดังขึ้น) วิดีโอที่ติ๊กไว้ใน Playlist จะวนเป็นพื้นหลัง ไม่อยู่ในคิว" hidden><input id="loopOn" type="checkbox">Loop</label>
+          </div>
+          <div id="picGrp" class="line" hidden>
+            <label title="ภาพที่ขึ้นบนจอตอนเล่นเพลงนี้">ภาพคู่<select id="songPic"></select></label>
           </div>
           <div id="urlGrp" class="line" hidden>
             <label title="ลิงก์ของสตรีมนี้ แก้แล้วกด Enter ภาพจะเปลี่ยนทันทีทั้ง Preview, Live และ Output">URL<input id="srcUrl" type="url" spellcheck="false" autocomplete="off"></label>

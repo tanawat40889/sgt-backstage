@@ -479,6 +479,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 #insp input[type=number] { width: 58px; padding: 4px 6px; }
 #geomPanel input { width: 68px; }
 #urlGrp label, #srcUrl { flex: 1; min-width: 0; }
+#picGrp label, #songPic { flex: 1; min-width: 0; }
 #pdfPage { text-align: center; }
 #pdfNav button { padding: 3px 12px; font-size: 13px; }
 #insp input[type=checkbox] { width: 15px; height: 15px; margin: 0; padding: 0; accent-color: var(--accent); }

@@ -383,6 +383,51 @@ async function closeProject() {
 // (Loop alone = back to back, no crossfade)
 const isList = shot => !!(shot.playlist || shot.plLoop);
 
+// what a playlist plays, in the order of the sources: its songs, and its videos too. A video
+// set to loop never ends, so it is not in the queue: it stays behind as a background
+function queueOf(shot) {
+  if (!isList(shot)) return [];
+  const q = shot.sources.filter(s => s.type === 'audio' || (s.type === 'video' && !s.loop));
+  // one video and nothing else is no queue
+  return q.length > 1 && q.some(s => s.type === 'video') ? q : q.filter(s => s.type === 'audio');
+}
+
+// the pictures that come and go with the songs of a queue; none = pictures stay where they are.
+// In a queue with videos every picture belongs to the songs, else one would cover the videos
+function songPictures(shot) {
+  const q = queueOf(shot);
+  const songs = q.filter(s => s.type === 'audio');
+  const pics = shot.sources.filter(s => s.type === 'image');
+  const paired = q.length > songs.length || songs.some(s => pics.some(p => p.id === s.pic));
+  return songs.length && paired ? pics : [];
+}
+
+// the picture shown with a song: the one picked for it, else by turn (song 1, picture 1).
+// null = the picture loop decides
+function pictureFor(shot, song, pics) {
+  if (pics.some(p => p.id === song.pic)) return song.pic;
+  if (shot.slides && pics.length > 1) return null;
+  const songs = queueOf(shot).filter(s => s.type === 'audio');
+  return pics[songs.findIndex(s => s.id === song.id) % pics.length]?.id ?? null;
+}
+
+// When a playlist is first switched on, play in the order things were added: videos are put
+// in front as they arrive, which would play them last first. Not once arranged by hand.
+function orderQueue(shot) {
+  if (shot.ordered) return;
+  const q = queueOf(shot);
+  if (q.length < 2) return;
+  shot.ordered = true;
+  const byAge = types => {
+    const slots = shot.sources.flatMap((s, k) => (types.includes(s.type) ? [k] : []));
+    const items = slots.map(k => shot.sources[k]).sort((a, b) => (a.added ?? 0) - (b.added ?? 0));
+    slots.forEach((k, i) => { shot.sources[k] = items[i]; });
+  };
+  byAge(['audio', 'video']);
+  // pictures that go with songs pair up in the same order
+  if (songPictures(shot).length) byAge(['image']);
+}
+
 const allShots = () => cur.data.layers.flatMap(l => l.shots);
 const findShot = id => allShots().find(s => s.id === id);
 
@@ -1129,15 +1174,20 @@ function shotNode(shot, mode) {
 
   // every sound of this shot goes through one bus, so the whole shot can be faded as one
   const bus = () => (n._bus ??= liveBus());
-  // playlist shots play their audio files one after another instead of all at once
-  const songs = isList(shot) ? [] : null;
+  // playlist shots play their songs and videos one after another instead of all at once
+  const queue = queueOf(shot);
+  const tracks = [];
 
   const slides = slidesOf(shot);
+  const films = queue.filter(s => s.type === 'video');
+  const songPics = songPictures(shot);
+  // the sources that take turns on screen
+  const turns = [...films, ...(songPics.length ? songPics : slides.length > 1 ? slides : [])];
+  if (mode === 'pv' && films.length) note(`▶ Playlist ${queue.length} รายการ`);
 
   shot.sources.forEach((s, k) => {
     if (s.type === 'audio' || s.type === 'mic') {
-      const inList = songs && s.type === 'audio';
-      if (inList) songs.push(null);
+      const inList = queue.includes(s);
       if (mode !== 'live') return;
       const a = Object.assign(el('audio'), { autoplay: !inList, preload: 'auto' });
       if (s.type === 'mic') {
@@ -1154,7 +1204,7 @@ function shotNode(shot, mode) {
         if (inList) {
           // setStage must not start these; runPlaylist does, in order
           a.dataset.pl = 1;
-          songs[songs.length - 1] = a;
+          tracks[queue.indexOf(s)] = a;
         }
       } else {
         return note(`ไม่พบไฟล์ ${s.src}`);
@@ -1183,15 +1233,23 @@ function shotNode(shot, mode) {
       m.dataset.shot = shot.id;
       m.dataset.sid = s.id;
       if (s.type === 'video') {
-        trimMedia(m, s, false);
+        const inList = queue.includes(s);
+        trimMedia(m, s, inList);
         if (starts.has(s.id)) m.currentTime = starts.get(s.id);
+        // a queued video waits for its turn
+        if (inList && mode !== 'pv') {
+          m.autoplay = false;
+          m.preload = 'auto';
+          m.dataset.pl = 1;
+          if (mode === 'live') tracks[queue.indexOf(s)] = m;
+        }
         // Preview never plays a video: it holds one still frame (the start position),
         // which is all that placing and cropping it needs. Live and Output play.
         if (mode === 'pv') {
           m.autoplay = false;
           m.preload = 'auto';
           m.dataset.hold = 1;
-          note(`▶ ${s.name}`);
+          if (!inList) note(`▶ ${s.name}`);
         }
       }
       if (s.type === 'video' && mode === 'live') meterElement(m, bus());
@@ -1204,7 +1262,7 @@ function shotNode(shot, mode) {
     }
     const box = el('div', 'src');
     box.dataset.src = s.id;
-    if (slides.length > 1 && slides.includes(s)) box.classList.add('slide');
+    if (turns.includes(s)) box.classList.add('slide');
     // first source in the list is on top
     box.style.zIndex = shot.sources.length - k;
     const view = el('div', 'view');
@@ -1228,10 +1286,28 @@ function shotNode(shot, mode) {
     n.append(box);
   });
 
-  const list = songs?.filter(Boolean) ?? [];
-  if (mode === 'live' && list.length) n._start = () => { n._pl = runPlaylist(list, shot.playlist ? shot.cross ?? 3 : 0, () => !!shot.plLoop); };
+  const list = tracks.filter(Boolean);
+  if (mode === 'live' && list.length) {
+    // what is on screen follows the queue, and blends as the sound does
+    const onPlay = (m, sec) => {
+      const now = findShot(shot.id);
+      if (!now) return;
+      Object.assign(n, { _item: m.dataset.sid, _fade: sec, _at: performance.now() });
+      showScene(n, now, mode);
+      // videos that had their turn go back to the start, ready for the next round
+      setTimeout(() => {
+        for (const t of list) {
+          if (t.tagName !== 'VIDEO' || t.dataset.sid === n._item) continue;
+          t.pause();
+          t._fading = false;
+          if (Math.abs(t.currentTime - t._in) > 0.05) t.currentTime = t._in;
+        }
+      }, sec * 1000 + 60);
+    };
+    n._start = () => { n._pl = runPlaylist(list, shot.playlist ? shot.cross ?? 3 : 0, () => !!shot.plLoop, onPlay); };
+  }
 
-  if (slides.length > 1) {
+  if (turns.length) {
     n.dataset.slides = shot.id;
     // the pictures blend in a group of their own (see .slideGroup), at the height of the top one
     const boxes = [...n.querySelectorAll(':scope > .src.slide')];
@@ -1242,8 +1318,8 @@ function shotNode(shot, mode) {
       n.append(group);
     }
     // set before the scene is on screen, so that all its pictures never flash at once
-    showSlide(n, shot, mode);
-    if (mode === 'pv') note(`⟳ วนภาพ ${slides.length} ภาพ`);
+    showScene(n, shot, mode);
+    if (mode === 'pv' && slides.length > 1) note(`⟳ วนภาพ ${slides.length} ภาพ`);
   }
   n.append(tags);
   return n;
@@ -1265,7 +1341,7 @@ function setStage(st, ids, ms, mode) {
       node.style.transition = `opacity ${ms}ms ease-in-out`;
       node.style.opacity = ms ? 0 : 1;
       st.el.append(node);
-      for (const m of node.querySelectorAll('video:not([data-hold]), audio:not([data-pl])')) tryPlay(m);
+      for (const m of node.querySelectorAll('video:not([data-hold]):not([data-pl]), audio:not([data-pl])')) tryPlay(m);
       node._start?.();
       if (ms) {
         node.offsetWidth;
@@ -1364,6 +1440,67 @@ function showSlide(node, shot, mode) {
   });
 }
 
+// in this copy of the scene, show the sources whose turn it is and hide the others
+function showScene(node, shot, mode) {
+  const box = id => node.querySelector(`[data-src="${id}"]`);
+  const queue = queueOf(shot);
+  const films = queue.filter(s => s.type === 'video');
+  const pics = songPictures(shot);
+  if (!films.length && !pics.length) return showSlide(node, shot, mode);
+
+  // what the queue is at; Preview shows the one being edited, else where the queue starts
+  const picked = mode === 'pv' && edit?.shotId === shot.id ? shot.sources.find(s => s.id === edit.srcId) : null;
+  const item = mode === 'pv' ? (queue.includes(picked) ? picked : queue[0])
+    : queue.find(s => s.id === node._item) ?? queue[0];
+  const loop = pics.filter(p => box(p.id));
+  const on = new Set();
+  const next = new Set();
+  let slideSec = 0;
+  if (picked && loop.includes(picked)) {
+    on.add(picked.id);
+  } else if (item?.type === 'video') {
+    on.add(item.id);
+  } else if (item && loop.length) {
+    const id = pictureFor(shot, item, pics);
+    if (id) {
+      on.add(id);
+    } else {
+      // the picture loop runs while the song plays
+      const sec = shot.slideSec ?? SLIDE_SEC;
+      if (!slideStart.has(shot.id)) slideStart.set(shot.id, performance.now());
+      const k = mode === 'pv' ? 0 : Math.floor((performance.now() - slideStart.get(shot.id)) / (sec * 1000)) % loop.length;
+      on.add(loop[k].id);
+      next.add(loop[(k + 1) % loop.length].id);
+      slideSec = Math.min(shot.slideFade ?? SLIDE_FADE, sec);
+    }
+  }
+  // the next video is kept ready, so its first frame is there the moment it is wanted
+  const after = films[(films.findIndex(s => s.id === item?.id) + 1) % films.length];
+  if (after && mode !== 'pv') next.add(after.id);
+  // a change of item takes as long as the sound's crossfade
+  const changing = performance.now() - (node._at ?? -1e9) < (node._fade ?? 0) * 1000 + 100;
+  node.style.setProperty('--fade', mode === 'pv' ? '0s' : `${changing ? node._fade : slideSec}s`);
+  for (const s of [...films, ...pics]) {
+    const b = box(s.id);
+    b?.classList.toggle('slideOff', !on.has(s.id));
+    b?.classList.toggle('slideNext', !on.has(s.id) && next.has(s.id));
+  }
+}
+
+// Output has no queue of its own: its videos do what the ones on Live do
+function followLive(node, shot) {
+  const live = stages.live?.el.querySelector(`.lyr[data-slides="${shot.id}"]:not([data-out])`);
+  if (!live) return;
+  Object.assign(node, { _item: live._item, _fade: live._fade, _at: live._at });
+  for (const v of node.querySelectorAll('video[data-pl]')) {
+    const a = live.querySelector(`video[data-sid="${v.dataset.sid}"]`);
+    if (!a) continue;
+    if (!a.paused && v.paused) v.play().catch(() => {});
+    else if (a.paused && !v.paused) v.pause();
+    if (!v.seeking && Math.abs(v.currentTime - a.currentTime) > (a.paused ? 0.1 : 0.4)) v.currentTime = a.currentTime;
+  }
+}
+
 function slideTick() {
   if (!cur) return;
   // a scene that has left Live starts from its first picture next time
@@ -1372,7 +1509,9 @@ function slideTick() {
     // a scene that is fading out keeps the picture it had
     for (const node of st.el.querySelectorAll('.lyr[data-slides]:not([data-out])')) {
       const shot = findShot(node.dataset.slides);
-      if (shot) showSlide(node, shot, mode);
+      if (!shot) continue;
+      if (mode === 'out') followLive(node, shot);
+      showScene(node, shot, mode);
     }
   }
 }
@@ -1718,17 +1857,19 @@ function fadeBus(node, from, to, ms) {
   if (node._bus) sCurve(node._bus, from ?? node._bus.gain.value, to, ms / 1000);
 }
 
-// play tracks in order, overlapping each change by `cross` seconds (0 = back to back);
-// loop() is asked at the end of the list, so the option can change while it plays.
-// Returns { jump(k) } to switch straight to track k.
-function runPlaylist(tracks, cross, loop) {
+// play tracks (songs and videos) in order, overlapping each change by `cross` seconds
+// (0 = back to back); loop() is asked at the end of the list, so the option can change while it
+// plays. onPlay(track, sec) hears of each change and how long it takes.
+// Returns { tracks, jump(k) } to switch straight to track k.
+function runPlaylist(tracks, cross, loop, onPlay) {
   // only the watcher of the most recently started track may hand over
   let gen = 0;
-  const play = (k, again) => {
+  const play = (k, again, sec = 0) => {
     const my = ++gen;
     const a = tracks[k];
     if (again) a.currentTime = a._in ?? 0;
     tryPlay(a);
+    onPlay?.(a, sec);
     const watch = () => {
       if (my !== gen || !a.isConnected) return;
       const last = k === tracks.length - 1;
@@ -1758,14 +1899,16 @@ function runPlaylist(tracks, cross, loop) {
         ramp(a._gain, 1, 0, x);
         ramp(nxt._gain, 0, 1, x);
       }
-      play(last ? 0 : k + 1, true);
+      play(last ? 0 : k + 1, true, solo || isDone(a) ? 0 : x);
     };
     a.addEventListener('timeupdate', watch);
     a.addEventListener('ended', watch);
   };
   play(0, false);
   return {
+    tracks,
     jump(k) {
+      if (!tracks[k]) return;
       for (const t of tracks) {
         t.pause();
         t._fading = false;
@@ -1999,11 +2142,18 @@ function drawThumb(canvas, shot) {
   const k = canvas.width / cur.data.canvas.width;
   const g = canvas.getContext('2d');
   const slides = slidesOf(shot);
+  const queue = queueOf(shot);
+  const pics = songPictures(shot);
+  const first = queue[0];
+  const firstPic = pics.length && first?.type === 'audio' ? pictureFor(shot, first, pics) ?? pics[0].id : null;
+  // sources that wait for a later turn
+  const waiting = s => (pics.includes(s) ? s.id !== firstPic
+    : queue.includes(s) && s.type === 'video' ? s !== first : slides.indexOf(s) > 0);
   let drawn = false;
   g.clearRect(0, 0, canvas.width, canvas.height);
   // from the back: the first source in the list is on top
   for (const s of [...shot.sources].reverse()) {
-    if (!VISUAL.includes(s.type) || (slides.indexOf(s) > 0)) continue;
+    if (!VISUAL.includes(s.type) || waiting(s)) continue;
     const pic = frameOf(s);
     if (!pic) continue;
     const c = s.crop;
@@ -2971,7 +3121,7 @@ function songListTick() {
     const rows = cur ? ids.map((id, i) => [i, id && findShot(id)]).filter(r => r[1]) : [];
     // rebuilt only when something shown has changed; times and highlight update every tick
     const key = rows.map(([i, sh]) => [i, sh.id, sh.name, isList(sh), sh.playlist && sh.cross, !!sh.plLoop,
-      ...sh.sources.map(s => `${s.id}:${s.name}:${isFile(s) ? lenOf(s) : s.page ?? ''}`)].join('|')).join('||');
+      ...sh.sources.map(s => `${s.id}:${s.name}:${!!s.loop}:${isFile(s) ? lenOf(s) : s.page ?? ''}`)].join('|')).join('||');
     if (box.dataset.key !== key) {
       box.dataset.key = key;
       box.replaceChildren(rows.length ? buildStageList(stage, rows) : el('p', 'dim', 'ว่าง'));
@@ -2995,10 +3145,10 @@ function songListTick() {
 function buildStageList(stage, rows) {
   const ol = el('ol');
   for (const [i, sh] of rows) {
-    const list = isList(sh);
+    const queue = queueOf(sh);
     const songs = sh.sources.filter(s => s.type === 'audio');
-    const mode = songs.length < 2 ? ''
-      : !list ? 'เล่นพร้อมกัน'
+    const mode = !isList(sh) ? (songs.length < 2 ? '' : 'เล่นพร้อมกัน')
+      : queue.length < 2 ? ''
         : [sh.playlist ? `cross ${sh.cross ?? 3} วิ` : 'เล่นต่อกัน', sh.plLoop && 'วน'].filter(Boolean).join(' · ');
     const head = el('li', 'head');
     head.append(el('span', 'no', i + 1), el('b', 'name', sh.name), el('span', 'dim', mode));
@@ -3010,11 +3160,14 @@ function buildStageList(stage, rows) {
       li._src = s;
       const info = isFile(s) ? fmtDur(lenOf(s)) : s.type === 'pdf' ? `หน้า ${s.page ?? 1}` : '';
       li.append(el('span', 'kind', srcKind(sh, s)), el('span', 'name', s.name), el('span', 'num', info));
-      if (stage === 'live' && list && s.type === 'audio' && isFile(s)) {
-        const k = songs.filter(isFile).indexOf(s);
+      if (stage === 'live' && queue.includes(s) && isFile(s)) {
         li.classList.add('can');
-        li.title = 'คลิกเพื่อข้ามไปเพลงนี้';
-        li.onclick = () => stages.live?.nodes[i]?._pl?.jump(k);
+        li.title = s.type === 'audio' ? 'คลิกเพื่อข้ามไปเพลงนี้' : 'คลิกเพื่อข้ามไปวิดีโอนี้';
+        li.onclick = () => {
+          const node = stages.live?.nodes[i];
+          const m = node?.querySelector(`audio[data-sid="${s.id}"], video[data-sid="${s.id}"]`);
+          node?._pl?.jump(node._pl.tracks.indexOf(m));
+        };
       }
       ol.append(li);
     }
@@ -3041,7 +3194,7 @@ function seekTo(t) {
     // a playlist song that is not playing: switch the list to it, rather than
     // starting it on top of the one that is
     const node = tp.m.closest('.lyr');
-    if (tp.m.dataset.pl && node._pl) node._pl.jump([...node.querySelectorAll('audio[data-pl]')].indexOf(tp.m));
+    if (tp.m.dataset.pl && node._pl) node._pl.jump(node._pl.tracks.indexOf(tp.m));
     // a finished track starts again from the new spot
     else tryPlay(tp.m);
   }
@@ -3236,9 +3389,10 @@ function fillGeom(s) {
 }
 
 // short label for a source: its type, or its place in the running order of a song list
-const srcKind = (shot, s) => (isList(shot) && s.type === 'audio'
-  ? `♪${shot.sources.filter(x => x.type === 'audio').indexOf(s) + 1}`
-  : s.type);
+const srcKind = (shot, s) => {
+  const k = queueOf(shot).indexOf(s);
+  return k < 0 ? s.type : `${s.type === 'audio' ? '♪' : '▶'}${k + 1}`;
+};
 
 // dropdown of the scene's sources: pick one to edit, reorder, or delete
 function openSrcMenu() {
@@ -3281,10 +3435,10 @@ function renderInspBody() {
 
   if (document.activeElement !== $('shotName')) $('shotName').value = shot.name;
   if (document.activeElement !== $('shotNote')) $('shotNote').value = shot.note ?? '';
-  if (!shot.sources.some(s => s.id === edit.srcId)) edit.srcId = shot.sources[0]?.id ?? null;
+  // a playlist opens on what it starts with
+  if (!shot.sources.some(s => s.id === edit.srcId)) edit.srcId = (queueOf(shot)[0] ?? shot.sources[0])?.id ?? null;
 
-  const songs = shot.sources.filter(s => s.type === 'audio');
-  $('plGrp').hidden = songs.length < 2;
+  $('plGrp').hidden = shot.sources.filter(s => s.type === 'audio' || s.type === 'video').length < 2;
   $('plOn').checked = !!shot.playlist;
   $('plCross').disabled = !shot.playlist;
   $('plLoop').checked = !!shot.plLoop;
@@ -3337,6 +3491,17 @@ function renderInspBody() {
     $('lvlInfo').textContent = levelText(s);
   }
   $('noGeom').hidden = !s || vis || loopable;
+  // which picture goes with this song
+  const pics = shot.sources.filter(x => x.type === 'image');
+  $('picGrp').hidden = s?.type !== 'audio' || !isList(shot) || !pics.length;
+  if (!$('picGrp').hidden) {
+    const names = pics.map(p => `${p.id}:${p.name}`).join('|');
+    if ($('songPic').dataset.key !== names) {
+      $('songPic').dataset.key = names;
+      $('songPic').replaceChildren(new Option('อัตโนมัติ (ตามลำดับ)', ''), ...pics.map(p => new Option(p.name, p.id)));
+    }
+    $('songPic').value = pics.some(p => p.id === s.pic) ? s.pic : '';
+  }
   $('srcName').disabled = !s;
   if (document.activeElement !== $('srcName')) $('srcName').value = s?.name ?? '';
   $('urlGrp').hidden = s?.type !== 'stream';
@@ -3455,10 +3620,12 @@ async function addSource(shot, def) {
   if (def.src) await loadUrl(def.src);
   const s = newSource(cur.data.canvas, def);
   levelOf(s);
+  s.added = 1 + Math.max(0, ...shot.sources.map(x => x.added ?? 0));
   // pictures go on top, in front; sounds go last, so a playlist grows in play order, and so
-  // does a picture loop
-  const last = shot.slides && s.type === 'image' ? shot.sources.map(x => x.type).lastIndexOf('image') : -1;
+  // do its videos and a picture loop
+  const last = (shot.slides || isList(shot)) && s.type === 'image' ? shot.sources.map(x => x.type).lastIndexOf('image') : -1;
   if (last >= 0) shot.sources.splice(last + 1, 0, s);
+  else if (isList(shot) && s.type === 'video') shot.sources.push(s);
   else if (VISUAL.includes(s.type)) shot.sources.unshift(s);
   else shot.sources.push(s);
   edit.srcId = s.id;
@@ -3468,6 +3635,7 @@ async function addSource(shot, def) {
 async function moveSource(shot, k, d) {
   const [s] = shot.sources.splice(k, 1);
   shot.sources.splice(k + d, 0, s);
+  shot.ordered = true;
   await shotChanged(shot);
 }
 
@@ -4155,8 +4323,10 @@ for (const [id, key, min, max, def] of [['slSec', 'slideSec', 1, 600, SLIDE_SEC]
 $('plOn').onchange = guard(async () => {
   const shot = editShot();
   if ($('plOn').checked) {
+    const was = isList(shot);
     shot.playlist = true;
     shot.cross ??= 3;
+    if (!was) orderQueue(shot);
   } else {
     delete shot.playlist;
   }
@@ -4167,6 +4337,12 @@ $('plCross').onchange = guard(async () => {
   const v = Number($('plCross').value);
   shot.cross = Number.isFinite(v) ? Math.max(0, Math.min(30, v)) : 3;
   await shotChanged(shot);
+});
+$('songPic').onchange = guard(async () => {
+  const s = editSrc();
+  if ($('songPic').value) s.pic = $('songPic').value;
+  else delete s.pic;
+  await shotChanged(editShot());
 });
 $('goBtn').onclick = guard(go);
 $('duckBtn').onclick = () => {
@@ -4248,6 +4424,9 @@ $('loopOn').onchange = guard(async () => {
   const src = editSrc();
   if ($('loopOn').checked) src.loop = true;
   else delete src.loop;
+  const shot = editShot();
+  // in a playlist this takes a video out of the queue or puts it back, so the scene starts anew
+  if (isList(shot) && src.type === 'video') return shotChanged(shot);
   // switch it on whatever is already playing, without restarting it
   for (const st of Object.values(stages)) {
     for (const m of st.el.querySelectorAll(`[data-sid="${src.id}"]`)) setTrim(m, src);
@@ -4259,6 +4438,7 @@ $('plLoop').onchange = guard(async () => {
   const was = isList(shot);
   if ($('plLoop').checked) shot.plLoop = true;
   else delete shot.plLoop;
+  if (!was) orderQueue(shot);
   // without Playlist ticked, Loop is what switches the songs between "in turn" and "all at once"
   if (was !== isList(shot)) await shotChanged(shot);
   else await save();
