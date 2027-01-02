@@ -9,10 +9,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="style.css">
 <script>
-  // before the first paint, so a light theme never flashes dark on load
-  try { if (localStorage.getItem('sgtbs-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch {}
+  // before the first paint, so the chosen theme never flashes the default one on load
+  try {
+    if (localStorage.getItem('sgtbs-theme') === 'light') document.documentElement.dataset.theme = 'light';
+    const color = localStorage.getItem('sgtbs-color');
+    if (color) document.documentElement.dataset.color = color;
+  } catch {}
 </script>
 </head>
 <body>
@@ -51,7 +56,7 @@
   </section>
 
   <section id="recentBox">
-    <div class="recentHead"><h2>Folder ล่าสุด</h2><button id="themeBtn" class="themeBtn" title="เปลี่ยนธีมสี"></button></div>
+    <div class="recentHead"><h2>Folder ล่าสุด</h2><button id="themeBtn" class="themeBtn" title="โหมดมืด / สว่าง และสีของเว็บ">◐ ธีมและสี</button></div>
     <ul id="recentList"></ul>
     <p id="recentEmpty" class="dim">ยังไม่มี folder ที่เคยเปิดในเครื่องนี้<br>folder ที่เปิดแล้วจะมาอยู่ตรงนี้ กดครั้งเดียวเพื่อเปิดต่อ</p>
     <p class="dim foot">ใช้ Chrome หรือ Edge บนคอมพิวเตอร์ · ไฟล์ทั้งหมดอยู่ในเครื่องของคุณ ไม่ถูกส่งขึ้นเว็บ</p>
@@ -66,6 +71,7 @@
       <span id="projPath" class="dim"></span>
     </div>
     <div class="actions">
+      <button id="themeTopBtn" title="โหมดมืด / สว่าง และสีของเว็บ">◐ ธีม</button>
       <button id="tpToggle" class="on" title="แสดง / ซ่อนแถบเลื่อนเพลงและ bookmark">แถบเวลา ▴</button>
       <button id="roomBtn" title="รหัสเชื่อมต่อของเครื่องนี้ ใช้กรอกในหน้า Countdown หรือ Remote บนเครื่องอื่น"></button>
       <button id="cdBtn" title="ลิงก์และ QR ของหน้า Countdown และ Remote">Countdown · Remote</button>

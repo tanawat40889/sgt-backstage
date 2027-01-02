@@ -6,10 +6,15 @@
 <title>ต่อกล้อง NDI · SGT Backstage</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap">
-<script>try { if (localStorage.getItem('sgtbs-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch {}</script>
+<link rel="stylesheet" href="theme.css">
+<script>try {
+  if (localStorage.getItem('sgtbs-theme') === 'light') document.documentElement.dataset.theme = 'light';
+  const color = localStorage.getItem('sgtbs-color');
+  if (color) document.documentElement.dataset.color = color;
+} catch {}</script>
 <style>
-  :root { color-scheme: dark; --bg: #000; --card: #111; --code: #1a1a1a; --line: rgba(255,255,255,.1); --text: #ededed; --dim: #9a9a9a; --accent: #14b8a6; }
-  :root[data-theme=light] { color-scheme: light; --bg: #f3f6f6; --card: #fff; --code: #eef2f2; --line: rgba(0,0,0,.1); --text: #121616; --dim: #5d6666; --accent: #0f766e; }
+  :root { color-scheme: dark; --bg: #000; --card: #111; --code: #1a1a1a; --line: rgba(255,255,255,.1); --text: #ededed; --dim: #9a9a9a; --accent: var(--t); }
+  :root[data-theme=light] { color-scheme: light; --bg: #f3f6f6; --card: #fff; --code: #eef2f2; --line: rgba(0,0,0,.1); --text: #121616; --dim: #5d6666; --accent: var(--t-deep); }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 'Noto Sans Thai', system-ui, sans-serif; }
   main { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
@@ -27,6 +32,17 @@
   button { flex-shrink: 0; min-width: 84px; border: 1px solid var(--line); border-radius: 8px; background: var(--accent); color: #fff; font: 600 13px 'Noto Sans Thai', system-ui, sans-serif; cursor: pointer; }
   button:disabled { opacity: .4; cursor: default; }
   input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--code); color: var(--text); font: 15px ui-monospace, Menlo, monospace; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .cam { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  .cam label { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .cam label span { flex: 0 0 62px; font-weight: 700; }
+  .cam input { flex: 1; min-width: 0; }
+  .cam input.bad { border-color: #f87171; }
+  button.quiet { background: transparent; color: var(--text); padding: 8px 10px; }
+  /* the two steps done every time: a solid bar for the heading, and framed boxes to copy */
+  section.use { border: 2px solid var(--accent); background: rgba(var(--t-rgb), .1); }
+  section.use h2 { margin: -16px -16px 14px; padding: 12px 16px; border-radius: 9px 9px 0 0; background: var(--t-deep); color: #fff; font-size: 19px; }
+  section.use .cmd pre { border: 2px solid var(--accent); background: var(--bg); font-size: 14px; font-weight: 700; }
   #ipNote { min-height: 22px; margin: 4px 0 0; font-size: 13px; color: var(--dim); }
   #ipNote.bad { color: #f87171; }
 </style>
@@ -40,9 +56,10 @@
 
   <section>
     <h2>ใส่ IP ของกล้อง</h2>
-    <input id="ips" type="text" autocomplete="off" spellcheck="false" placeholder="192.168.5.161 192.168.5.162">
+    <div id="ips"></div>
+    <button id="addCam" type="button" class="quiet">+ เพิ่มกล้อง</button>
     <p id="ipNote"></p>
-    <p class="dim">ใส่ค่าเริ่มต้นไว้ให้แล้ว ถ้ากล้องเปลี่ยน IP แก้ตรงนี้ หลายตัวเว้นวรรคคั่น คำสั่งในข้อ 2 และที่อยู่ในข้อ 3 จะเปลี่ยนตาม</p>
+    <p class="dim">ช่องละหนึ่งกล้อง เว็บจำค่าไว้ใน browser นี้ ถ้ากล้องเปลี่ยน IP แก้ในช่อง คำสั่งในข้อ 2 และที่อยู่ในข้อ 3 จะเปลี่ยนตาม</p>
     <p><b>ติดตั้งแล้ว?</b> <a href="#start">ข้ามไปคำสั่งรัน (ข้อ 2)</a></p>
   </section>
 
@@ -58,7 +75,7 @@
     </ul>
   </section>
 
-  <section id="start">
+  <section id="start" class="use">
     <h2>2. รัน (ทำทุกครั้งที่จะใช้กล้อง)</h2>
     <div class="cmd"><pre id="run"></pre><button type="button">คัดลอก</button></div>
     <ul>
@@ -68,7 +85,7 @@
     </ul>
   </section>
 
-  <section>
+  <section class="use">
     <h2>3. เพิ่มกล้องในเว็บ</h2>
     <ol>
       <li>เปิด <a href="./" target="_blank" rel="noopener">SGT Backstage</a> บน Mac เครื่องเดียวกัน</li>
@@ -102,7 +119,6 @@
 const KEY = 'sgtbs-ndi-ips';
 const DEFAULT_IPS = '192.168.5.161 192.168.5.162';
 const $ = id => document.getElementById(id);
-const input = $('ips');
 
 // only plain IPv4 addresses ever reach the command: it gets pasted into a terminal
 const isIp = x => /^(\d{1,3}\.){3}\d{1,3}$/.test(x) && x.split('.').every(n => n <= 255);
@@ -120,13 +136,60 @@ function row(text, off) {
   return box;
 }
 
+const words = text => text.split(/[\s,]+/).filter(Boolean);
+const fields = () => [...$('ips').querySelectorAll('input')];
+
+// one row per camera: its place in the list is its number, cam1, cam2, ...
+function camRow(value) {
+  const line = document.createElement('div');
+  line.className = 'cam';
+  const label = document.createElement('label');
+  const name = document.createElement('span');
+  const field = document.createElement('input');
+  Object.assign(field, { type: 'text', value, autocomplete: 'off', spellcheck: false, inputMode: 'decimal', placeholder: '192.168.5.161' });
+  const remove = document.createElement('button');
+  Object.assign(remove, { type: 'button', className: 'quiet', textContent: 'ลบ' });
+  label.append(name, field);
+  line.append(label, remove);
+  field.oninput = changed;
+  // several addresses pasted at once go into a field each
+  field.onpaste = e => {
+    const list = words(e.clipboardData.getData('text'));
+    if (list.length < 2) return;
+    e.preventDefault();
+    field.value = list[0];
+    line.after(...list.slice(1).map(camRow));
+    changed();
+  };
+  remove.onclick = () => {
+    line.remove();
+    changed();
+  };
+  return line;
+}
+
+function changed() {
+  try { localStorage.setItem(KEY, fields().map(f => f.value.trim()).filter(Boolean).join(' ')); } catch {}
+  draw();
+}
+
 function draw() {
-  const words = input.value.split(/[\s,]+/).filter(Boolean);
-  const good = words.filter(isIp);
-  const bad = words.filter(x => !isIp(x));
-  const ready = good.length > 0 && !bad.length;
-  $('ipNote').textContent = bad.length ? `ไม่ใช่ IP: ${bad.join(' ')}` : good.length ? `${good.length} กล้อง` : 'ใส่ IP กล้องก่อน จึงจะคัดลอกคำสั่งรันได้';
-  $('ipNote').className = bad.length ? 'bad' : '';
+  const values = fields().map(f => f.value.trim());
+  const ready = values.length > 0 && values.every(isIp);
+  const good = ready ? values : [];
+  const wrong = [];
+  fields().forEach((f, i) => {
+    const bad = values[i] !== '' && !isIp(values[i]);
+    f.classList.toggle('bad', bad);
+    if (bad) wrong.push(i + 1);
+    f.closest('.cam').querySelector('span').textContent = `กล้อง ${i + 1}`;
+    f.closest('.cam').querySelector('button').disabled = values.length < 2;
+  });
+  const twice = ready && new Set(values).size < values.length;
+  $('ipNote').textContent = wrong.length ? `กล้อง ${wrong.join(', ')} ยังไม่ใช่ IP`
+    : !ready ? 'ใส่ IP ให้ครบทุกช่อง (ช่องที่ไม่ใช้กดลบ) จึงจะคัดลอกคำสั่งรันได้'
+    : twice ? 'มี IP ซ้ำกัน' : `${good.length} กล้อง`;
+  $('ipNote').className = wrong.length || twice ? 'bad' : '';
 
   // the address this page came from, so that a copy of the site downloads its own script
   const at = f => new URL('ndi/' + f, location.href).href;
@@ -161,11 +224,13 @@ document.addEventListener('click', async e => {
   setTimeout(() => { button.textContent = 'คัดลอก'; }, 1500);
 });
 
-input.value = DEFAULT_IPS;
-try { input.value = localStorage.getItem(KEY) || DEFAULT_IPS; } catch {}
-input.oninput = () => {
-  try { localStorage.setItem(KEY, input.value); } catch {}
+let saved = DEFAULT_IPS;
+try { saved = localStorage.getItem(KEY) || DEFAULT_IPS; } catch {}
+$('ips').append(...words(saved).map(camRow));
+$('addCam').onclick = () => {
+  $('ips').append(camRow(''));
   draw();
+  fields().at(-1).focus();
 };
 draw();
 </script>

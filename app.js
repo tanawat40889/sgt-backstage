@@ -3597,11 +3597,14 @@ function placeMenu(r, kind = '') {
   m.style.top = `${Math.max(8, r.top - h - 6 >= 8 ? r.top - h - 6 : Math.min(r.bottom + 6, innerHeight - h - 8))}px`;
 }
 
-/* ---------- theme (dark / light), remembered per browser ---------- */
+/* ---------- theme (dark / light, and a colour), remembered per browser ---------- */
 
 const THEME_KEY = 'sgtbs-theme';
 const isLight = () => document.documentElement.dataset.theme === 'light';
-const themeLabel = () => (isLight() ? 'ธีมมืด' : 'ธีมสว่าง');
+const COLOR_KEY = 'sgtbs-color';
+// the colours themselves are in theme.css
+const THEME_COLORS = [['teal', 'เขียวน้ำทะเล', '#14b8a6'], ['blue', 'น้ำเงิน', '#3b82f6'], ['purple', 'ม่วง', '#8b5cf6'], ['orange', 'ส้ม', '#f97316']];
+const themeColor = () => document.documentElement.dataset.color || 'teal';
 
 function setTheme(light) {
   if (light) document.documentElement.dataset.theme = 'light';
@@ -3609,10 +3612,40 @@ function setTheme(light) {
   try {
     localStorage.setItem(THEME_KEY, light ? 'light' : 'dark');
   } catch { /* private window: the choice just won't be remembered */ }
-  $('themeBtn').textContent = `◐ ${themeLabel()}`;
 }
 
-const toggleTheme = () => setTheme(!isLight());
+function setColor(color) {
+  document.documentElement.dataset.color = color;
+  try {
+    localStorage.setItem(COLOR_KEY, color);
+  } catch { /* as above */ }
+}
+
+// stays open after a choice, so the colours can be tried one after another
+function openThemeMenu(anchor) {
+  const choice = (mark, name, on, pick) => {
+    const b = el('button', on ? 'chosen' : '');
+    b.append(mark, el('span', 'name', name));
+    b.onclick = () => {
+      pick();
+      openThemeMenu(anchor);
+    };
+    return b;
+  };
+  const dot = hex => {
+    const d = el('span', 'dot');
+    d.style.background = hex;
+    return d;
+  };
+  $('addMenu').replaceChildren(
+    el('h3', '', 'โหมด'),
+    choice(el('span', 'kind', '●'), 'มืด', !isLight(), () => setTheme(false)),
+    choice(el('span', 'kind', '○'), 'สว่าง', isLight(), () => setTheme(true)),
+    el('h3', '', 'สี'),
+    ...THEME_COLORS.map(([id, name, hex]) => choice(dot(hex), name, themeColor() === id, () => setColor(id))),
+  );
+  placeMenu(anchor, 'theme');
+}
 
 /* ---------- projects kept in the browser ---------- */
 
@@ -3976,8 +4009,7 @@ $('importFile').onchange = guard(async () => {
   $('importFile').value = '';
   if (files.length) await importProject(files);
 });
-$('themeBtn').onclick = toggleTheme;
-$('themeBtn').textContent = `◐ ${themeLabel()}`;
+for (const id of ['themeBtn', 'themeTopBtn']) $(id).onclick = () => openThemeMenu($(id).getBoundingClientRect());
 $('pickBtn').onclick = guard(openExisting);
 $('newForm').onsubmit = e => {
   e.preventDefault();
@@ -3998,7 +4030,7 @@ $('menuBtn').onclick = () => {
     ...(IN_BROWSER ? [menuItem('⇩', 'ส่งออกไฟล์สำรอง…', close(() => exportProject(cur.dir)))] : []),
     menuItem('↶', `ย้อนกลับ (${MOD}Z)`, close(undo)),
     menuItem('↷', `ทำซ้ำ (${MOD}${IS_MAC ? '⇧Z' : 'Y'})`, close(redo)),
-    menuItem('◐', themeLabel(), close(toggleTheme)),
+    menuItem('◐', 'ธีมและสี…', () => openThemeMenu($('menuBtn').getBoundingClientRect())),
     menuItem('⌂', 'หน้าแรก', close(goHome)),
   );
   placeMenu($('menuBtn').getBoundingClientRect());
@@ -4286,7 +4318,7 @@ document.addEventListener('pointerdown', e => {
     $('geomPanel').hidden = true;
     $('geomBtn').classList.remove('on');
   }
-  if (e.target.closest('#addMenu, .addShot, #addSrcBtn, #srcBtn, #splitBtn, #menuBtn, #cueBtn')) return;
+  if (e.target.closest('#addMenu, .addShot, #addSrcBtn, #srcBtn, #splitBtn, #menuBtn, #cueBtn, #themeBtn, #themeTopBtn')) return;
   $('addMenu').hidden = true;
   capture = null;
 });

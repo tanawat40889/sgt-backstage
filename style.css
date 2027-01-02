@@ -7,10 +7,10 @@
   --line: rgba(255,255,255,0.07);
   --text: #ededed;
   --text-dim: #8a8a8a;
-  --accent: #14b8a6;
-  --accent-2: #5eead4;
-  --accent-soft: rgba(20,184,166,0.16);
-  --grad: linear-gradient(135deg, #0b8f80, #19c2ab 60%, #5eead4);
+  --accent: var(--t);
+  --accent-2: var(--t-hi);
+  --accent-soft: rgba(var(--t-rgb),0.16);
+  --grad: var(--t-grad);
   --pv: #4ade80;
   --live: #ff4d6d;
   --error: #ff7a90;
@@ -51,7 +51,7 @@ button {
 button:hover { background: #242424; border-color: rgba(255,255,255,.16); }
 button:active { transform: translateY(1px); }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
-button.primary { background: var(--grad); border-color: transparent; color: #fff; box-shadow: 0 6px 24px rgba(20,184,166,.35); }
+button.primary { background: var(--grad); border-color: transparent; color: #fff; box-shadow: 0 6px 24px rgba(var(--t-rgb),.35); }
 button.primary:hover { background: var(--grad); filter: brightness(1.08); }
 button.big { font-size: 17px; padding: 14px 34px; border-radius: 12px; }
 button:disabled { opacity: .4; cursor: not-allowed; }
@@ -206,7 +206,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .stage .view > * { position: absolute; display: block; object-fit: fill; }
 /* status labels sit in the corner, one row per layer, so they never cover each other */
 .stage .tags { position: absolute; z-index: 5; left: 6px; top: calc(6px + var(--i, 0) * 24px); display: flex; gap: 4px; }
-.stage .tag { background: rgba(0,0,0,.7); border: none; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 400; color: var(--text); white-space: nowrap; }
+.stage .tag { background: rgba(0,0,0,.7); border: none; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 400; color: #ededed; white-space: nowrap; }
 /* a reason longer than the picture is wide goes on to a second line instead of being cut off */
 .stage .tag.wrap { white-space: normal; }
 .stage button.tag { background: var(--accent); color: #fff; }
@@ -311,7 +311,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   background: var(--grad);
   border-color: transparent;
   color: #fff;
-  box-shadow: 0 4px 16px rgba(20,184,166,.45);
+  box-shadow: 0 4px 16px rgba(var(--t-rgb),.45);
 }
 #goBtn:hover { background: var(--grad); filter: brightness(1.1); }
 /* one switch with two positions, not two separate buttons */
@@ -449,7 +449,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 #insp .card { display: flex; flex-direction: column; gap: 7px; padding: 8px 10px 9px; border: 1px solid var(--border); border-radius: 12px; background: rgba(255,255,255,.025); }
 .cardHead { font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); }
 /* settings of the selected source, tied visually to the Sources card above it */
-#insp #srcSet { border-color: rgba(94,234,212,.35); background: var(--accent-soft); }
+#insp #srcSet { border-color: rgba(var(--t-hi-rgb),.35); background: var(--accent-soft); }
 #srcSet.none { border-color: var(--border); background: rgba(255,255,255,.025); }
 #srcSet.none > :not(.cardHead):not(#srcName) { display: none; }
 /* caption, input, caption, input; the note takes the whole second row */
@@ -668,15 +668,15 @@ button.danger:hover { background: var(--live); filter: brightness(1.1); }
    glassy cards, wide-tracked caps. Colour and shape only; nothing moves.
    =================================================================== */
 :root {
-  --glow: rgba(20,184,166,.22);
+  --glow: rgba(var(--t-rgb),.22);
   --card: linear-gradient(180deg, rgba(30,30,30,.45), rgba(8,8,8,.8));
   --edge: rgba(255,255,255,.08);
 }
 
 body {
   background:
-    radial-gradient(60% 50% at 15% 0%, rgba(20,184,166,.06), transparent 70%),
-    radial-gradient(50% 45% at 100% 100%, rgba(13,148,136,.05), transparent 70%),
+    radial-gradient(60% 50% at 15% 0%, rgba(var(--t-rgb),.06), transparent 70%),
+    radial-gradient(50% 45% at 100% 100%, rgba(var(--t-lo-rgb),.05), transparent 70%),
     var(--bg);
   background-attachment: fixed;
 }
@@ -685,22 +685,22 @@ h1 { letter-spacing: .04em; text-transform: uppercase; font-weight: 700; }
 h2 { letter-spacing: .14em; }
 
 button { border-color: var(--edge); }
-button:hover { border-color: rgba(94,234,212,.28); }
-button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(94,234,212,.25) inset, 0 8px 28px var(--glow); }
+button:hover { border-color: rgba(var(--t-hi-rgb),.28); }
+button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(var(--t-hi-rgb),.25) inset, 0 8px 28px var(--glow); }
 
 /* home */
-.hero { background: radial-gradient(70% 60% at 30% 40%, rgba(20,184,166,.08), transparent 70%), transparent; }
+.hero { background: radial-gradient(70% 60% at 30% 40%, rgba(var(--t-rgb),.08), transparent 70%), transparent; }
 #recentBox { background: var(--card); border-left-color: var(--edge); backdrop-filter: blur(10px); }
 #recentList li { border-radius: 16px; background: rgba(255,255,255,.025); border-color: var(--edge); }
-#recentList li:hover { background: rgba(20,184,166,.10); }
+#recentList li:hover { background: rgba(var(--t-rgb),.10); }
 .starts button { border-radius: 18px; }
 #pickBtn { background: rgba(255,255,255,.03); border-color: var(--edge); }
 .hero .logo { border-radius: 20px; box-shadow: 0 0 40px var(--glow); }
 
 /* control page */
 #topbar { background: rgba(0,0,0,.75); border-bottom-color: var(--edge); backdrop-filter: blur(12px); }
-#stages { background: radial-gradient(80% 90% at 50% -10%, rgba(20,184,166,.06), transparent 70%); }
-.stage { border-radius: 14px; box-shadow: 0 0 0 1px var(--edge), 0 18px 50px rgba(0,0,0,.6), 0 0 60px rgba(20,184,166,.06); }
+#stages { background: radial-gradient(80% 90% at 50% -10%, rgba(var(--t-rgb),.06), transparent 70%); }
+.stage { border-radius: 14px; box-shadow: 0 0 0 1px var(--edge), 0 18px 50px rgba(0,0,0,.6), 0 0 60px rgba(var(--t-rgb),.06); }
 #liveStage { box-shadow: 0 0 0 1px rgba(255,77,109,.55), 0 18px 50px rgba(0,0,0,.6), 0 0 50px rgba(255,77,109,.10); }
 .stageLabel { letter-spacing: .2em; }
 #transSeg { border-radius: 12px; background: rgba(255,255,255,.03); border-color: var(--edge); }
@@ -721,7 +721,7 @@ button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(94,234,212,.25) inset, 0 8px
 .layer:nth-child(even) { background: rgba(14,14,14,.6); }
 .layerName { background: transparent; }
 .shot .thumb { border-radius: 12px; background: linear-gradient(160deg, #161616, #0a0a0a); border-color: #262626; }
-.shot:hover .thumb { border-color: #3a3a3a; box-shadow: 0 0 18px rgba(20,184,166,.12); }
+.shot:hover .thumb { border-color: #3a3a3a; box-shadow: 0 0 18px rgba(var(--t-rgb),.12); }
 .addShot { border-radius: 12px; border-color: #333333; }
 
 /* floating panels and dialogs */
@@ -729,13 +729,13 @@ button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(94,234,212,.25) inset, 0 8px
   border-radius: 18px;
   border-color: var(--edge);
   background: linear-gradient(180deg, rgba(22,22,22,.95), rgba(4,4,4,.97));
-  box-shadow: 0 24px 60px rgba(0,0,0,.8), 0 0 50px rgba(20,184,166,.06);
+  box-shadow: 0 24px 60px rgba(0,0,0,.8), 0 0 50px rgba(var(--t-rgb),.06);
 }
 #askDlg, #newDlg, #cueDlg {
   border-radius: 20px;
   border-color: var(--edge);
   background: linear-gradient(180deg, #141414, #050505);
-  box-shadow: 0 24px 60px rgba(0,0,0,.8), 0 0 60px rgba(20,184,166,.08);
+  box-shadow: 0 24px 60px rgba(0,0,0,.8), 0 0 60px rgba(var(--t-rgb),.08);
 }
 #toast { border-radius: 14px; border-color: var(--edge); background: rgba(16,16,16,.95); }
 
@@ -758,13 +758,13 @@ button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(94,234,212,.25) inset, 0 8px
   --line: rgba(0,0,0,.08);
   --text: #121616;
   --text-dim: #5d6a68;
-  --accent: #0d9488;
-  --accent-2: #0f766e;
-  --accent-soft: rgba(13,148,136,.12);
+  --accent: var(--t-lo);
+  --accent-2: var(--t-deep);
+  --accent-soft: rgba(var(--t-lo-rgb),.12);
   --pv: #16a34a;
   --live: #e11d48;
   --error: #dc2626;
-  --glow: rgba(13,148,136,.25);
+  --glow: rgba(var(--t-lo-rgb),.25);
   --card: linear-gradient(180deg, #ffffff, #f6f9f9);
   --edge: rgba(0,0,0,.09);
 }
@@ -772,27 +772,27 @@ button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(94,234,212,.25) inset, 0 8px
 
 :root[data-theme=light] body {
   background:
-    radial-gradient(60% 50% at 15% 0%, rgba(13,148,136,.10), transparent 70%),
-    radial-gradient(50% 45% at 100% 100%, rgba(13,148,136,.07), transparent 70%),
+    radial-gradient(60% 50% at 15% 0%, rgba(var(--t-lo-rgb),.10), transparent 70%),
+    radial-gradient(50% 45% at 100% 100%, rgba(var(--t-lo-rgb),.07), transparent 70%),
     var(--bg);
 }
 :root[data-theme=light] button:hover { background: #dde5e5; border-color: rgba(0,0,0,.18); }
-:root[data-theme=light] .hero { background: radial-gradient(70% 60% at 30% 40%, rgba(13,148,136,.12), transparent 70%), transparent; }
+:root[data-theme=light] .hero { background: radial-gradient(70% 60% at 30% 40%, rgba(var(--t-lo-rgb),.12), transparent 70%), transparent; }
 :root[data-theme=light] .hero .logo { box-shadow: 0 10px 30px rgba(0,0,0,.15); }
 :root[data-theme=light] .starts code, :root[data-theme=light] #srcName { background: rgba(0,0,0,.05); }
 :root[data-theme=light] #pickBtn, :root[data-theme=light] #recentList li, :root[data-theme=light] #transSeg { background: #fff; }
-:root[data-theme=light] #recentList li:hover { background: rgba(13,148,136,.08); }
+:root[data-theme=light] #recentList li:hover { background: rgba(var(--t-lo-rgb),.08); }
 :root[data-theme=light] #recentEmpty, :root[data-theme=light] .addShot { border-color: #c5d0cf; }
 
 :root[data-theme=light] #topbar { background: rgba(255,255,255,.8); }
-:root[data-theme=light] #stages { background: radial-gradient(80% 90% at 50% -10%, rgba(13,148,136,.10), transparent 70%); }
+:root[data-theme=light] #stages { background: radial-gradient(80% 90% at 50% -10%, rgba(var(--t-lo-rgb),.10), transparent 70%); }
 :root[data-theme=light] .stage { box-shadow: 0 0 0 1px rgba(0,0,0,.12), 0 14px 36px rgba(0,0,0,.18); }
 :root[data-theme=light] #liveStage { box-shadow: 0 0 0 2px var(--live), 0 14px 36px rgba(0,0,0,.18); }
 :root[data-theme=light] #meter .cover { background: #e3e9e9; }
 :root[data-theme=light] #meter .peak { background: #121616; }
 :root[data-theme=light] #insp { background: rgba(255,255,255,.9); }
 :root[data-theme=light] #insp .card { background: rgba(0,0,0,.025); }
-:root[data-theme=light] #insp #srcSet { background: rgba(13,148,136,.06); border-color: rgba(13,148,136,.4); }
+:root[data-theme=light] #insp #srcSet { background: rgba(var(--t-lo-rgb),.06); border-color: rgba(var(--t-lo-rgb),.4); }
 :root[data-theme=light] .layer { background: rgba(255,255,255,.75); }
 :root[data-theme=light] .layer:nth-child(even) { background: rgba(240,245,245,.75); }
 :root[data-theme=light] .shot .thumb { background: linear-gradient(160deg, #ffffff, #eef2f2); border-color: #d3dcdb; }
@@ -823,6 +823,16 @@ button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(94,234,212,.25) inset, 0 8px
 }
 :root[data-theme=light] #askDlg::backdrop, :root[data-theme=light] #newDlg::backdrop, :root[data-theme=light] #cueDlg::backdrop { background: rgba(0,0,0,.35); }
 :root[data-theme=light] #toast { background: #fff; box-shadow: 0 8px 30px rgba(0,0,0,.15); }
+
+/* white lettering on a pale tint cannot be read */
+:root[data-theme=light] #tpToggle.on, :root[data-theme=light] .steps li::before { color: var(--accent-2); }
+
+/* ---------- theme menu ---------- */
+#addMenu .dot { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; }
+#addMenu button.chosen { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+#addMenu button.chosen:hover { background: var(--accent); }
+#addMenu button.chosen::after { content: '✓'; margin-left: auto; font-weight: 700; }
+#themeTopBtn { font-weight: 400; }
 
 /* ---------- blackout, scene notes ---------- */
 #duckBtn { height: 32px; flex-shrink: 0; padding: 0; font-size: 12px; font-weight: 700; border-radius: 12px; }
