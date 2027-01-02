@@ -358,10 +358,13 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   color: var(--text-dim);
   font-size: 20px;
 }
-/* the tile shows a short label instead of a picture; a bar on top tells what the scene is */
-.shot .abbr { font-size: 22px; font-weight: 800; line-height: 1; letter-spacing: .01em; color: var(--text); }
+/* the tile shows the scene's picture, or a word for its kind; a bar on top tells what the scene is */
+.shot .ph { font-size: 12px; font-weight: 700; letter-spacing: .04em; line-height: 1; color: var(--text-dim); }
+.shot .ph.audio { font-size: 24px; }
+.shot .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; visibility: hidden; }
+.shot .thumb.pictured .pic { visibility: visible; }
 .shot[data-kind] .thumb { background: var(--surface-2); }
-.shot[data-kind] .thumb::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--kind, #3a3a3a); }
+.shot[data-kind] .thumb::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; z-index: 1; background: var(--kind, #3a3a3a); }
 .shot[data-kind=image] { --kind: #5eead4; }
 .shot[data-kind=video] { --kind: #b48cff; }
 .shot[data-kind=camera] { --kind: #ffb454; }
@@ -419,7 +422,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 /* where the scene lands: a card-sized, dashed place that the scenes around it move aside for */
 .shot.slot { pointer-events: none; }
 .shot.slot .thumb { border: 2px dashed var(--accent-2); background: var(--accent-soft); box-shadow: none; }
-.shot.slot .abbr { opacity: .5; }
+.shot.slot .thumb > * { opacity: .5; }
 .shot.slot .name { color: var(--accent-2); }
 /* the picture that follows the pointer: a copy of the card, lifted and tilted */
 .shot.ghost { position: fixed; top: 0; left: 0; z-index: -1; pointer-events: none; transform: rotate(-4deg); }
@@ -480,8 +483,6 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 #pdfNav button { padding: 3px 12px; font-size: 13px; }
 #insp input[type=checkbox] { width: 15px; height: 15px; margin: 0; padding: 0; accent-color: var(--accent); }
 #insp input:disabled { opacity: .4; }
-#shotAbbr { text-align: center; font-weight: 700; }
-#shotAbbr::placeholder { color: var(--text-dim); font-weight: 400; }
 #insp input:focus, #geomPanel input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 #insp button { padding: 5px 10px; font-size: 12px; border-radius: 8px; white-space: nowrap; }
 #srcName { font-weight: 700; color: #fff; background: rgba(0,0,0,.25); }
@@ -849,6 +850,7 @@ button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(var(--t-hi-rgb),.25) inset, 
 .stageLabel .note::before { content: '✎ '; color: var(--text-dim); }
 #shotNote { width: 220px; }
 #layers .shot.noted .thumb::after { content: '✎'; position: absolute; left: 4px; bottom: 2px; font-size: 10px; color: var(--text-dim); }
+#layers .shot.noted .thumb.pictured::after { color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 
 /* tile frame: live (red) > selected for Preview (green) > hover (grey), in both themes */
 #layers .shot.pv .thumb { border-color: var(--pv); box-shadow: 0 0 12px rgba(74,222,128,.3); }

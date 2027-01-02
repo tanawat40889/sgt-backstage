@@ -54,6 +54,7 @@
   .tile .face { position: relative; height: 64px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--surface-2); border: 2px solid var(--surface-3); overflow: hidden; }
   .tile .face::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--kind, transparent); }
   .tile .abbr { font-size: 26px; font-weight: 800; line-height: 1; }
+  .tile .title { padding: 2px 5px 0; max-width: 100%; font-size: 13px; font-weight: 700; line-height: 1.3; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
   .tile .name { display: block; margin-top: 4px; font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile.none { flex-basis: 54px; width: 54px; }
   .tile.none .face { border-style: dashed; }
@@ -274,8 +275,9 @@ function tile(layer, sc) {
   const t = el('button', sc ? 'tile' : 'tile none');
   if (sc) t.dataset.kind = sc.kind;
   const face = el('span', 'face');
-  face.append(el('span', 'abbr', sc ? sc.label : '⦸'));
-  t.append(face, el('span', 'name', sc ? sc.name : 'ว่าง'));
+  face.append(sc ? el('span', 'title', sc.name) : el('span', 'abbr', '⦸'));
+  t.append(face);
+  if (!sc) t.append(el('span', 'name', 'ว่าง'));
   t.classList.toggle('pv', state.pv[layer] === id);
   t.classList.toggle('live', state.live[layer] === id);
   t.onclick = () => send('select', { layer, id });

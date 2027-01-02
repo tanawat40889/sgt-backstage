@@ -368,6 +368,7 @@ async function closeProject() {
   pdfPages.clear();
   pdfDocs.clear();
   urls.clear();
+  frames.clear();
   starts.clear();
   durs.clear();
   levels.clear();
@@ -1912,37 +1913,131 @@ function attachOutput() {
 
 /* ---------- layers / shots ---------- */
 
-const thaiWords = new Intl.Segmenter('th', { granularity: 'word' });
-
-// Short label for a scene tile, made from its name:
-//   "scene 1" -> "s1"   "Opening Song" -> "OS"   "intro" -> "in"   "song02.mp3" -> "s02"
-//   "ทดสอบ" -> "ทส"     "พื้นหลัง เปิดงาน" -> "พป"
-function abbr(name) {
-  const MAX = 4;
-  // a file name's extension says nothing about the scene
-  const base = name.replace(/\.[a-z0-9]{2,4}$/i, '').trim();
-  // words: split on spaces and punctuation, and between letters and digits
-  let parts = base.split(/[\s\-_.,/()]+|(?<=\D)(?=\d)|(?<=\d)(?=\D)/).filter(Boolean);
-  // Thai is written without spaces, so let the browser find the words
-  if (parts.length === 1 && /[ก-ฮ]/.test(base)) {
-    parts = [...thaiWords.segment(base)].filter(w => w.isWordLike).map(w => w.segment);
-  }
-  // a number is kept whole; a Thai word gives its first consonant, skipping leading vowels (เ แ โ ใ ไ)
-  const head = w => (/^\d+$/.test(w) ? w : w.match(/[ก-ฮ]/)?.[0] ?? [...w][0]);
-  if (parts.length > 1) return parts.map(head).join('').slice(0, MAX);
-
-  const w = parts[0] ?? base;
-  const thai = w.match(/[ก-ฮ]/g);
-  // one Thai word: its first consonant and the one that starts its second half
-  if (thai) return thai.length > 1 ? thai[0] + thai[Math.floor(thai.length / 2)] : thai[0];
-  return [...w].slice(0, 2).join('') || '?';
-}
-
-// the label on a scene's tile: the one typed by the user, else made from the name
-const tileLabel = shot => shot.abbr || abbr(shot.name);
-
 // what a scene mostly is, to tint its tile: its first picture source, else its first source
 const tileKind = shot => (shot.sources.find(s => VISUAL.includes(s.type)) ?? shot.sources[0])?.type ?? 'empty';
+
+/* ---------- scene pictures: what a tile shows ---------- */
+
+const THUMB_W = 160;
+// a picture per file (or per PDF page), and the last one seen per camera, screen or stream
+const frames = new Map();
+// one file is read at a time, so that a project full of videos does not decode them all at once
+let frameQueue = Promise.resolve();
+
+const FILE_KINDS = ['image', 'video', 'pdf'];
+const frameKey = s => (s.type === 'video' ? `${s.src}@${s.trimIn ?? 0}` : s.type === 'pdf' ? `${s.src}#${s.page ?? 1}` : s.type === 'image' ? s.src : s.id);
+// what a tile says while it has no picture
+const NO_PICTURE = { image: 'IMG', video: 'VDO', pdf: 'PDF', camera: 'CAM', screen: 'จอ', stream: 'IP', audio: '♪', mic: 'MIC', empty: '–' };
+
+const small = (pic, w, h) => {
+  const c = document.createElement('canvas');
+  c.width = THUMB_W * 2;
+  c.height = Math.max(1, Math.round(c.width * h / w));
+  c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height);
+  return c;
+};
+
+const loaded = (node, event) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error('timeout')), 8000);
+  node.addEventListener(event, () => { clearTimeout(timer); resolve(); }, { once: true });
+  node.addEventListener('error', () => { clearTimeout(timer); reject(new Error('unreadable')); }, { once: true });
+});
+
+async function loadFrame(s, url) {
+  if (s.type === 'video') {
+    const v = Object.assign(document.createElement('video'), { muted: true, preload: 'auto', playsInline: true, src: url });
+    try {
+      await loaded(v, 'loadeddata');
+      // the frame the video starts on; a little way in, as many files open on black
+      v.currentTime = Math.min((s.trimIn ?? 0) + 0.1, v.duration || 0);
+      await loaded(v, 'seeked');
+      return small(v, v.videoWidth, v.videoHeight);
+    } finally {
+      v.removeAttribute('src');
+      v.load();
+    }
+  }
+  const img = new Image();
+  img.src = s.type === 'pdf' ? await pdfPageUrl(s.src, s.page ?? 1) : url;
+  await img.decode();
+  return small(img, img.naturalWidth, img.naturalHeight);
+}
+
+// a camera, screen or stream is pictured only while a stage is showing it: nothing is opened
+// just to draw a tile, and the last picture stays when it leaves the stage
+function captureFrame(s) {
+  const m = document.querySelector(`#liveStage .src[data-src="${s.id}"] .view > *, #pvStage .src[data-src="${s.id}"] .view > *`);
+  const w = m?.videoWidth || m?.naturalWidth;
+  const h = m?.videoHeight || m?.naturalHeight;
+  if (w && h) frames.set(s.id, small(m, w, h));
+}
+
+function frameOf(s) {
+  if (!FILE_KINDS.includes(s.type)) {
+    captureFrame(s);
+    return frames.get(s.id);
+  }
+  const key = frameKey(s);
+  const url = urls.get(s.src);
+  // a file not there (yet) is asked for again next time; one that cannot be read is not
+  if (url && !frames.has(key)) {
+    frames.set(key, null);
+    const project = cur;
+    frameQueue = frameQueue.then(async () => {
+      if (cur !== project) return;
+      const frame = await loadFrame(s, url);
+      if (cur !== project) return;
+      frames.set(key, frame);
+      drawThumbs();
+    }).catch(e => console.warn('no picture for', s.name, e));
+  }
+  return frames.get(key);
+}
+
+// the scene as it looks on screen, small: its pictures in place, one of them for a picture loop
+function drawThumb(canvas, shot) {
+  const k = canvas.width / cur.data.canvas.width;
+  const g = canvas.getContext('2d');
+  const slides = slidesOf(shot);
+  let drawn = false;
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  // from the back: the first source in the list is on top
+  for (const s of [...shot.sources].reverse()) {
+    if (!VISUAL.includes(s.type) || (slides.indexOf(s) > 0)) continue;
+    const pic = frameOf(s);
+    if (!pic) continue;
+    const c = s.crop;
+    const sx = pic.width * c.l / 100;
+    const sy = pic.height * c.t / 100;
+    const sw = pic.width * (100 - c.l - c.r) / 100;
+    const sh = pic.height * (100 - c.t - c.b) / 100;
+    if (sw <= 0 || sh <= 0) continue;
+    const fit = Math.min(s.w / sw, s.h / sh);
+    g.drawImage(pic, sx, sy, sw, sh, (s.x + (s.w - sw * fit) / 2) * k, (s.y + (s.h - sh * fit) / 2) * k, sw * fit * k, sh * fit * k);
+    drawn = true;
+  }
+  canvas.parentElement.classList.toggle('pictured', drawn);
+}
+
+function fillThumb(th, shot) {
+  const kind = tileKind(shot);
+  const canvas = document.createElement('canvas');
+  canvas.className = 'pic';
+  canvas.width = THUMB_W;
+  canvas.height = Math.round(THUMB_W * cur.data.canvas.height / cur.data.canvas.width);
+  th.append(el('span', `ph ${kind}`, NO_PICTURE[kind] ?? NO_PICTURE.empty), canvas);
+  drawThumb(canvas, shot);
+}
+
+// once a second: a live camera moves, and a picture may have been moved or cropped
+function drawThumbs() {
+  if (!cur) return;
+  for (const t of document.querySelectorAll('#layers .shot[data-id]')) {
+    const canvas = t.querySelector('.pic');
+    const shot = canvas && findShot(t.dataset.id);
+    if (shot) drawThumb(canvas, shot);
+  }
+}
 
 function selectShot(i, id) {
   sel.pv[i] = id;
@@ -1962,11 +2057,11 @@ function shotTile(i, shot) {
   const th = el('div', 'thumb');
   if (!shot) th.append(el('span', 'off', '⦸'));
   if (shot) {
-    // no preview picture: a short label made from the name, tinted by what the scene is
+    // a small picture of the scene, under a bar tinted by what the scene is
     t.dataset.kind = tileKind(shot);
     t.title = shot.note ? `${shot.name}\n✎ ${shot.note}` : shot.name;
     t.classList.toggle('noted', !!shot.note);
-    th.append(el('span', 'abbr', tileLabel(shot)));
+    fillThumb(th, shot);
     if (shot.sources.length > 1) th.append(el('span', 'count', shot.sources.length));
   }
   const hk = getHotkey(i, shot);
@@ -2044,6 +2139,9 @@ function sceneDragStart(e, t, i, shot) {
   const ghost = t.cloneNode(true);
   ghost.classList.add('ghost');
   document.body.append(ghost);
+  // a copied canvas comes out blank
+  const pic = ghost.querySelector('.pic');
+  if (pic) drawThumb(pic, shot);
   e.dataTransfer.setDragImage(ghost, 38, 32);
   setTimeout(() => ghost.remove());
   // the card leaves its row only after the browser has taken that picture, so the gap opens later
@@ -2105,7 +2203,7 @@ function newSlot(shot) {
   const s = el('div', 'shot slot');
   s.dataset.kind = tileKind(shot);
   const th = el('div', 'thumb');
-  th.append(el('span', 'abbr', tileLabel(shot)));
+  fillThumb(th, shot);
   s.append(th, el('span', 'name', shot.name));
   return s;
 }
@@ -2427,7 +2525,7 @@ function remoteState() {
     trans,
     pv: sel.pv,
     live: sel.live,
-    layers: cur.data.layers.map(l => l.shots.map(sh => ({ id: sh.id, label: tileLabel(sh), name: sh.name, kind: tileKind(sh) }))),
+    layers: cur.data.layers.map(l => l.shots.map(sh => ({ id: sh.id, name: sh.name, kind: tileKind(sh) }))),
     black,
     duck,
     notes: { pv: notesOf(sel.pv), live: notesOf(sel.live) },
@@ -3182,9 +3280,7 @@ function renderInspBody() {
   if (!shot) return;
 
   if (document.activeElement !== $('shotName')) $('shotName').value = shot.name;
-  if (document.activeElement !== $('shotAbbr')) $('shotAbbr').value = shot.abbr ?? '';
   if (document.activeElement !== $('shotNote')) $('shotNote').value = shot.note ?? '';
-  $('shotAbbr').placeholder = abbr(shot.name);
   if (!shot.sources.some(s => s.id === edit.srcId)) edit.srcId = shot.sources[0]?.id ?? null;
 
   const songs = shot.sources.filter(s => s.type === 'audio');
@@ -4197,6 +4293,7 @@ $('askDlg').onclick = e => { if (e.target === $('askDlg')) askDone?.(false); };
 $('askDlg').addEventListener('close', () => askDone?.(false));
 
 setInterval(countdownTick, 200);
+setInterval(drawThumbs, 1000);
 setInterval(slideTick, SLIDE_TICK);
 
 // neither library is needed to run a show, so load them without holding up the page
@@ -4235,9 +4332,7 @@ $('shotName').oninput = () => {
   if (t) {
     t.title = shot.name;
     t.querySelector('.name').textContent = shot.name;
-    t.querySelector('.abbr').textContent = tileLabel(shot);
   }
-  $('shotAbbr').placeholder = abbr(shot.name);
   saveSoon();
 };
 $('srcName').oninput = () => {
@@ -4268,17 +4363,6 @@ $('srcUrl').onkeydown = e => {
   if (e.key === 'Escape') $('srcUrl').value = editSrc()?.url ?? '';
   if (e.key === 'Enter' || e.key === 'Escape') $('srcUrl').blur();
 };
-$('shotAbbr').oninput = () => {
-  const shot = editShot();
-  if (!shot) return;
-  const v = $('shotAbbr').value.trim();
-  // empty = go back to the label made from the name
-  if (v) shot.abbr = v;
-  else delete shot.abbr;
-  const t = document.querySelector(`#layers .shot[data-id="${shot.id}"] .abbr`);
-  if (t) t.textContent = tileLabel(shot);
-  saveSoon();
-};
 $('shotNote').oninput = () => {
   const shot = editShot();
   if (!shot) return;
@@ -4295,9 +4379,6 @@ $('shotNote').oninput = () => {
 };
 $('shotNote').onkeydown = e => {
   if (e.key === 'Enter' || e.key === 'Escape') $('shotNote').blur();
-};
-$('shotAbbr').onkeydown = e => {
-  if (e.key === 'Enter' || e.key === 'Escape') $('shotAbbr').blur();
 };
 $('shotName').onkeydown = e => {
   if (e.key === 'Enter' || e.key === 'Escape') $('shotName').blur();
