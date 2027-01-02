@@ -1245,9 +1245,10 @@ function shotNode(shot, mode) {
           m.dataset.pl = 1;
           if (mode === 'live') tracks[queue.indexOf(s)] = m;
         }
-        // Preview never plays a video: it holds one still frame (the start position),
-        // which is all that placing and cropping it needs. Live and Output play.
+        // Preview never plays a video: it holds one still frame (see holdAt), which is
+        // all that placing and cropping it needs. Live and Output play.
         if (mode === 'pv') {
+          m.addEventListener('loadedmetadata', () => holdFrame(m, s));
           m.autoplay = false;
           m.preload = 'auto';
           m.dataset.hold = 1;
@@ -1452,7 +1453,7 @@ function showScene(node, shot, mode) {
 
   // what the queue is at; Preview shows the one being edited, else where the queue starts
   const picked = mode === 'pv' && edit?.shotId === shot.id ? shot.sources.find(s => s.id === edit.srcId) : null;
-  const item = mode === 'pv' ? (queue.includes(picked) ? picked : queue[0])
+  const item = mode === 'pv' ? (queue.includes(picked) ? picked : leadOf(queue))
     : queue.find(s => s.id === node._item) ?? queue[0];
   const loop = pics.filter(p => box(p.id));
   const on = new Set();
@@ -2116,6 +2117,7 @@ async function loadFrame(s, url) {
         v.currentTime = Math.max(0, Math.min(from + ahead, end - 0.1));
         await loaded(v, 'seeked');
         const frame = small(v, v.videoWidth, v.videoHeight);
+        frame.at = v.currentTime;
         if (!isDark(frame)) return frame;
         first ??= frame;
       }
@@ -2157,6 +2159,7 @@ function frameOf(s) {
       if (cur !== project) return;
       frames.set(key, frame);
       drawThumbs();
+      if (s.type === 'video') holdPreview(s);
     }).catch(e => {
       console.warn('no picture for', s.name, e);
       // a browser may hold back loading in a tab that is not in view: ask again later
@@ -2166,6 +2169,23 @@ function frameOf(s) {
   return frames.get(key);
 }
 
+// The still frame Preview holds a video on: where it will start, if that was moved on the time
+// bar; else the picture on its tile. Live starts from the beginning whichever it is
+const holdAt = s => starts.get(s.id) ?? s.cover ?? frames.get(frameKey(s))?.at ?? trimIn(s);
+
+function holdFrame(v, s) {
+  const t = holdAt(s);
+  v.currentTime = Math.max(0, Math.min(t, (v.duration || t + 0.05) - 0.05));
+}
+
+// the picture of a video has changed: Preview follows, without building the scene again
+function holdPreview(s) {
+  for (const v of stages.pv?.el.querySelectorAll(`video[data-sid="${s.id}"]`) ?? []) holdFrame(v, s);
+}
+
+// the video a queue is pictured by: one that was given a cover, else what it starts with
+const leadOf = queue => queue.find(s => s.cover != null) ?? queue[0];
+
 // the scene as it looks on screen, small: its pictures in place, one of them for a picture loop
 function drawThumb(canvas, shot) {
   const k = canvas.width / cur.data.canvas.width;
@@ -2173,8 +2193,7 @@ function drawThumb(canvas, shot) {
   const slides = slidesOf(shot);
   const queue = queueOf(shot);
   const pics = songPictures(shot);
-  // a queue shows how it starts, unless one of its videos was given a cover
-  const first = queue.find(s => s.cover != null) ?? queue[0];
+  const first = leadOf(queue);
   const firstPic = pics.length && first?.type === 'audio' ? pictureFor(shot, first, pics) ?? pics[0].id : null;
   // sources that wait for a later turn
   const waiting = s => (pics.includes(s) ? s.id !== firstPic
@@ -3089,7 +3108,7 @@ function previewTarget() {
   if (!files.length) return null;
   // a choice only holds while its scene stays selected and still has that file
   if (tpPick && (tpPick.shotId !== shot.id || !files.some(f => f.id === tpPick.sid))) tpPick = null;
-  const s = files.find(f => f.id === tpPick?.sid) ?? files[0];
+  const s = files.find(f => f.id === tpPick?.sid) ?? files.find(f => f.id === edit.srcId) ?? files[0];
   return { mode: 'pv', s, dur: durOf(s), end: durOf(s) - trimOut(s), files };
 }
 
@@ -3466,8 +3485,8 @@ function renderInspBody() {
 
   if (document.activeElement !== $('shotName')) $('shotName').value = shot.name;
   if (document.activeElement !== $('shotNote')) $('shotNote').value = shot.note ?? '';
-  // a playlist opens on what it starts with
-  if (!shot.sources.some(s => s.id === edit.srcId)) edit.srcId = (queueOf(shot)[0] ?? shot.sources[0])?.id ?? null;
+  // a playlist opens on what it is pictured by
+  if (!shot.sources.some(s => s.id === edit.srcId)) edit.srcId = (leadOf(queueOf(shot)) ?? shot.sources[0])?.id ?? null;
 
   $('plGrp').hidden = shot.sources.filter(s => s.type === 'audio' || s.type === 'video').length < 2;
   $('plOn').checked = !!shot.playlist;
@@ -4460,11 +4479,15 @@ $('coverOk').onclick = guard(async () => {
   s.cover = Math.round(v.currentTime * 100) / 100;
   // the frame on show is the picture: no need to read the file again
   frames.set(frameKey(s), small(v, v.videoWidth, v.videoHeight));
+  holdPreview(s);
   await coverDone();
 });
 $('coverAuto').onclick = guard(async () => {
   const s = coverSource();
-  if (s) delete s.cover;
+  if (s) {
+    delete s.cover;
+    holdPreview(s);
+  }
   await coverDone();
 });
 $('coverNo').onclick = () => $('coverDlg').close();
