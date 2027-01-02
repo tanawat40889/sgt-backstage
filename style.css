@@ -637,6 +637,20 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 #askText { font-size: 15px; overflow-wrap: anywhere; }
 #askDetail { margin: 0; font-size: 12px; min-height: 1em; }
 #askDlg .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+#coverDlg { width: min(640px, calc(100% - 32px)); padding: 0; color: var(--text); background: var(--surface-2); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.65); }
+#coverDlg::backdrop { background: rgba(0,0,0,.6); }
+#coverDlg .box { display: flex; flex-direction: column; gap: 10px; padding: 18px; }
+#coverDlg .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+#coverDlg .row.head { justify-content: space-between; }
+#coverDlg .row.jog { justify-content: center; }
+#coverVideo { width: 100%; aspect-ratio: 16 / 9; max-height: 50vh; object-fit: contain; background: #000; border-radius: 10px; }
+#coverSeek { width: 100%; }
+#coverAt { min-width: 64px; font-variant-numeric: tabular-nums; }
+#coverAuto { margin-right: auto; }
+#coverErr { margin: 0; }
+#coverErr:empty { display: none; }
+#coverInfo { flex: 1; min-width: 0; }
+
 button.danger { background: var(--live); border-color: transparent; color: #fff; }
 button.danger:hover { background: var(--live); filter: brightness(1.1); }
 
@@ -733,7 +747,7 @@ button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(var(--t-hi-rgb),.25) inset, 
   background: linear-gradient(180deg, rgba(22,22,22,.95), rgba(4,4,4,.97));
   box-shadow: 0 24px 60px rgba(0,0,0,.8), 0 0 50px rgba(var(--t-rgb),.06);
 }
-#askDlg, #newDlg, #cueDlg {
+#askDlg, #newDlg, #cueDlg, #coverDlg {
   border-radius: 20px;
   border-color: var(--edge);
   background: linear-gradient(180deg, #141414, #050505);
@@ -819,11 +833,11 @@ button.primary, #goBtn { box-shadow: 0 0 0 1px rgba(var(--t-hi-rgb),.25) inset, 
 }
 :root[data-theme=light] #addMenu button:hover { color: #fff; }
 :root[data-theme=light] #addMenu .srcRow .mini:hover { color: var(--text); }
-:root[data-theme=light] #askDlg, :root[data-theme=light] #newDlg, :root[data-theme=light] #cueDlg {
+:root[data-theme=light] #askDlg, :root[data-theme=light] #newDlg, :root[data-theme=light] #cueDlg, :root[data-theme=light] #coverDlg {
   background: #fff;
   box-shadow: 0 20px 50px rgba(0,0,0,.2);
 }
-:root[data-theme=light] #askDlg::backdrop, :root[data-theme=light] #newDlg::backdrop, :root[data-theme=light] #cueDlg::backdrop { background: rgba(0,0,0,.35); }
+:root[data-theme=light] #askDlg::backdrop, :root[data-theme=light] #newDlg::backdrop, :root[data-theme=light] #cueDlg::backdrop, :root[data-theme=light] #coverDlg::backdrop { background: rgba(0,0,0,.35); }
 :root[data-theme=light] #toast { background: #fff; box-shadow: 0 8px 30px rgba(0,0,0,.15); }
 
 /* white lettering on a pale tint cannot be read */

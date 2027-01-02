@@ -175,6 +175,10 @@
             <input id="srcName" type="text" autocomplete="off" title="ชื่อ source (แก้ได้)" placeholder='กด "+ เพิ่ม" เพื่อใส่ source'>
             <label id="loopLbl" title="เล่นจบแล้วเริ่มใหม่ไปเรื่อยๆ (เสียงจะค่อยๆ เบาลงก่อนวนกลับ แล้วค่อยๆ ดังขึ้น) วิดีโอที่ติ๊กไว้ใน Playlist จะวนเป็นพื้นหลัง ไม่อยู่ในคิว" hidden><input id="loopOn" type="checkbox">Loop</label>
           </div>
+          <div id="coverGrp" class="line" hidden>
+            <span id="coverInfo" class="dim"></span>
+            <button id="coverBtn" title="เลือกเฟรมของวิดีโอนี้มาเป็นภาพบนปุ่ม scene">เลือกภาพปก…</button>
+          </div>
           <div id="picGrp" class="line" hidden>
             <label title="ภาพที่ขึ้นบนจอตอนเล่นเพลงนี้">ภาพคู่<select id="songPic"></select></label>
           </div>
@@ -255,6 +259,29 @@
   </div>
   <p id="cdStatus" class="dim"></p>
 </div>
+<dialog id="coverDlg">
+  <div class="box">
+    <div class="row head"><strong>ภาพปกของ scene</strong><span id="coverNow" class="dim"></span></div>
+    <select id="coverPick" hidden></select>
+    <video id="coverVideo" muted playsinline preload="auto"></video>
+    <input id="coverSeek" type="range" min="0" step="0.01" value="0">
+    <div class="row jog">
+      <button id="coverBack1" title="ถอย 1 วินาที">−1</button>
+      <button id="coverBack" title="ถอย 0.1 วินาที">−0.1</button>
+      <button id="coverPlay" title="เล่น / หยุด (ไม่มีเสียง)">▶</button>
+      <button id="coverFwd" title="เดินหน้า 0.1 วินาที">+0.1</button>
+      <button id="coverFwd1" title="เดินหน้า 1 วินาที">+1</button>
+      <span id="coverAt"></span>
+    </div>
+    <p id="coverErr" class="error"></p>
+    <div class="row">
+      <button id="coverAuto" title="ให้ระบบเลือกเฟรมแรกที่เห็นภาพเอง">ใช้อัตโนมัติ</button>
+      <button id="coverNo">ยกเลิก</button>
+      <button id="coverOk" class="primary">ใช้เฟรมนี้เป็นปก</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="cueDlg">
   <strong>วาง JSON ของ cue</strong>
   <textarea id="cueText" spellcheck="false" placeholder='{ "teams": { "Spotlight": [ { "time": "0:08", "cue": "เปิด spot" } ] } }'></textarea>

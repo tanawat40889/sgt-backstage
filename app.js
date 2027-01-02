@@ -294,7 +294,7 @@ const HIST_MAX = 100;
 const hist = { undo: [], redo: [], base: '', key: '' };
 
 // what counts as an edit: turning a PDF page is running the show, not editing it
-const histKey = data => JSON.stringify(data, (k, v) => (k === 'updatedAt' || k === 'page' ? undefined : v));
+const histKey = data => JSON.stringify(data, (k, v) => (k === 'updatedAt' || k === 'page' || k === 'cover' ? undefined : v));
 
 function resetHistory() {
   Object.assign(hist, { undo: [], redo: [], base: JSON.stringify(cur.data), key: histKey(cur.data) });
@@ -326,8 +326,10 @@ async function stepHistory(fromKey, toKey, done, none) {
   const data = JSON.parse(from.pop());
   const oldSrcs = new Map(old.layers.flatMap(l => l.shots).flatMap(sh => sh.sources).map(x => [x.id, x]));
   for (const x of data.layers.flatMap(l => l.shots).flatMap(sh => sh.sources)) {
-    // PDFs stay on the page they are on now
+    // PDFs stay on the page they are on now, and videos keep their cover
     const o = oldSrcs.get(x.id);
+    if (o?.cover != null) x.cover = o.cover;
+    else if (o) delete x.cover;
     if (o?.page) x.page = o.page;
     else if (o) delete x.page;
   }
@@ -2068,7 +2070,7 @@ const frames = new Map();
 let frameQueue = Promise.resolve();
 
 const FILE_KINDS = ['image', 'video', 'pdf'];
-const frameKey = s => (s.type === 'video' ? `${s.src}@${s.trimIn ?? 0}` : s.type === 'pdf' ? `${s.src}#${s.page ?? 1}` : s.type === 'image' ? s.src : s.id);
+const frameKey = s => (s.type === 'video' ? `${s.src}@${s.trimIn ?? 0}@${s.cover ?? ''}` : s.type === 'pdf' ? `${s.src}#${s.page ?? 1}` : s.type === 'image' ? s.src : s.id);
 // what a tile says while it has no picture
 const NO_PICTURE = { image: 'IMG', video: 'VDO', pdf: 'PDF', camera: 'CAM', screen: 'จอ', stream: 'IP', audio: '♪', mic: 'MIC', empty: '–' };
 
@@ -2099,6 +2101,12 @@ async function loadFrame(s, url) {
     const v = Object.assign(document.createElement('video'), { muted: true, preload: 'auto', playsInline: true, src: url });
     try {
       await loaded(v, 'loadeddata');
+      // a frame picked by hand (see openCover) is taken as it is, dark or not
+      if (s.cover != null) {
+        v.currentTime = Math.max(0, Math.min(s.cover, (v.duration || s.cover) - 0.05));
+        await loaded(v, 'seeked');
+        return small(v, v.videoWidth, v.videoHeight);
+      }
       // the frame the video starts on. Many open on black or fade in from it, so look further
       // until there is something to see; a video that stays black keeps its first frame
       const from = s.trimIn ?? 0;
@@ -2165,7 +2173,8 @@ function drawThumb(canvas, shot) {
   const slides = slidesOf(shot);
   const queue = queueOf(shot);
   const pics = songPictures(shot);
-  const first = queue[0];
+  // a queue shows how it starts, unless one of its videos was given a cover
+  const first = queue.find(s => s.cover != null) ?? queue[0];
   const firstPic = pics.length && first?.type === 'audio' ? pictureFor(shot, first, pics) ?? pics[0].id : null;
   // sources that wait for a later turn
   const waiting = s => (pics.includes(s) ? s.id !== firstPic
@@ -2586,6 +2595,7 @@ function openShotMenu(e, i, shot) {
   if (shot) {
     items.push(
       menuItem('✎', 'เปลี่ยนชื่อ', close(() => { selectShot(i, shot.id); renameShot(); })),
+      ...(coverVideos(shot).length ? [menuItem('▣', 'ภาพปกจากวิดีโอ…', close(() => openCover(shot)))] : []),
       menuItem('×', 'ลบ scene', close(async () => {
         if (await askDelete(`ลบ scene "${shot.name}"?`, sceneDetail(shot))) await removeShot(i, shot.id);
       })),
@@ -3523,6 +3533,8 @@ function renderInspBody() {
     }
     $('songPic').value = pics.some(p => p.id === s.pic) ? s.pic : '';
   }
+  $('coverGrp').hidden = s?.type !== 'video' || !urls.has(s.src);
+  if (!$('coverGrp').hidden) $('coverInfo').textContent = coverText(s);
   $('srcName').disabled = !s;
   if (document.activeElement !== $('srcName')) $('srcName').value = s?.name ?? '';
   $('urlGrp').hidden = s?.type !== 'stream';
@@ -4365,6 +4377,108 @@ $('songPic').onchange = guard(async () => {
   else delete s.pic;
   await shotChanged(editShot());
 });
+/* ---------- cover: the frame of a video that stands for its scene ---------- */
+
+// chosen in a window with a player of its own, so that looking for the frame moves neither
+// what is on Preview and Live nor where they will start
+let coverFor = null;
+const coverVideos = shot => shot.sources.filter(s => s.type === 'video' && urls.has(s.src));
+const coverSource = () => coverFor && findShot(coverFor.shotId)?.sources.find(s => s.id === coverFor.srcId);
+const fmtMark = t => `${fmtPos(t)}.${Math.floor(t * 10) % 10}`;
+const coverText = s => (s.cover == null ? 'ปก: อัตโนมัติ' : `ปก: ${fmtMark(s.cover)}`);
+
+function openCover(shot, srcId) {
+  const list = coverVideos(shot);
+  if (!list.length) return;
+  const s = list.find(x => x.id === srcId) ?? list.find(x => x.cover != null) ?? list[0];
+  coverFor = { shotId: shot.id, srcId: s.id };
+  $('coverPick').replaceChildren(...list.map(x => new Option(x.name, x.id)));
+  $('coverPick').value = s.id;
+  $('coverPick').hidden = list.length < 2;
+  loadCover(s);
+  if (!$('coverDlg').open) $('coverDlg').showModal();
+}
+
+function loadCover(s) {
+  const v = $('coverVideo');
+  $('coverErr').textContent = '';
+  $('coverOk').disabled = $('coverSeek').disabled = true;
+  $('coverAuto').disabled = s.cover == null;
+  $('coverNow').textContent = coverText(s);
+  $('coverAt').textContent = '';
+  v.onloadeddata = () => {
+    $('coverSeek').max = Number.isFinite(v.duration) ? v.duration : 0;
+    $('coverOk').disabled = $('coverSeek').disabled = false;
+    v.currentTime = s.cover ?? Math.min(trimIn(s) + 0.1, v.duration || 0);
+  };
+  v.onerror = () => { $('coverErr').textContent = 'เบราว์เซอร์นี้อ่านภาพจากไฟล์นี้ไม่ได้'; };
+  v.src = urls.get(s.src);
+}
+
+function coverTick() {
+  const v = $('coverVideo');
+  $('coverSeek').value = v.currentTime;
+  $('coverAt').textContent = fmtMark(v.currentTime);
+}
+
+function coverStep(sec) {
+  const v = $('coverVideo');
+  v.pause();
+  v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + sec));
+}
+
+async function coverDone() {
+  $('coverDlg').close();
+  await save();
+  drawThumbs();
+  renderInsp();
+}
+
+$('coverVideo').ontimeupdate = $('coverVideo').onseeking = coverTick;
+$('coverVideo').onplay = () => { $('coverPlay').textContent = '⏸'; };
+$('coverVideo').onpause = () => { $('coverPlay').textContent = '▶'; };
+$('coverVideo').onclick = $('coverPlay').onclick = () => {
+  const v = $('coverVideo');
+  if (v.paused) v.play().catch(() => {});
+  else v.pause();
+};
+$('coverSeek').oninput = () => {
+  $('coverVideo').pause();
+  $('coverVideo').currentTime = Number($('coverSeek').value);
+};
+for (const [id, sec] of [['coverBack1', -1], ['coverBack', -0.1], ['coverFwd', 0.1], ['coverFwd1', 1]]) $(id).onclick = () => coverStep(sec);
+$('coverPick').onchange = () => {
+  coverFor.srcId = $('coverPick').value;
+  loadCover(coverSource());
+};
+$('coverOk').onclick = guard(async () => {
+  const v = $('coverVideo');
+  const s = coverSource();
+  if (!s) return $('coverDlg').close();
+  v.pause();
+  if (v.seeking) await loaded(v, 'seeked');
+  s.cover = Math.round(v.currentTime * 100) / 100;
+  // the frame on show is the picture: no need to read the file again
+  frames.set(frameKey(s), small(v, v.videoWidth, v.videoHeight));
+  await coverDone();
+});
+$('coverAuto').onclick = guard(async () => {
+  const s = coverSource();
+  if (s) delete s.cover;
+  await coverDone();
+});
+$('coverNo').onclick = () => $('coverDlg').close();
+$('coverDlg').onclick = e => { if (e.target === $('coverDlg')) $('coverDlg').close(); };
+$('coverDlg').addEventListener('close', () => {
+  const v = $('coverVideo');
+  v.onloadeddata = v.onerror = null;
+  v.pause();
+  v.removeAttribute('src');
+  v.load();
+  coverFor = null;
+});
+$('coverBtn').onclick = () => openCover(editShot(), edit.srcId);
+
 $('goBtn').onclick = guard(go);
 $('duckBtn').onclick = () => {
   toggleDuck();

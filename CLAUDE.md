@@ -104,6 +104,7 @@ IndexedDB `sgtobs` (recent folder handles), the room key and channel names, the 
   - Layers are shown as 1, 2, 3. The word "Layer" is not shown.
   - Scene shortcuts: one layer may not reuse a shortcut. Different layers may share one.
   - Scene tiles show a small picture of the scene, with its name below (owner changed this on 2027-01-02: the generated abbreviations read as nonsense and are gone, old files may still hold `abbr`). `drawThumb()` composes it from file frames; a camera, screen or stream is captured only while Preview or Live shows it. Remote tiles show the name.
+  - A video source may carry `cover` (seconds), picked in `openCover()` (scene menu or source card) for its tile. Without it the tile takes the first frame that is not black. `cover` is left out of undo, like PDF pages.
 - Open and untested:
   - Playlist crossfade with loudness leveling: only a single file was tested. Test with a real playlist.
 - Known issues:
