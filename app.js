@@ -2086,15 +2086,32 @@ const loaded = (node, event) => new Promise((resolve, reject) => {
   node.addEventListener('error', () => { clearTimeout(timer); reject(new Error('unreadable')); }, { once: true });
 });
 
+// nothing on it but black, or nearly
+function isDark(canvas) {
+  const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+  let lit = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] && Math.max(d[i], d[i + 1], d[i + 2]) > 48) lit++;
+  return lit < d.length / 4 * 0.01;
+}
+
 async function loadFrame(s, url) {
   if (s.type === 'video') {
     const v = Object.assign(document.createElement('video'), { muted: true, preload: 'auto', playsInline: true, src: url });
     try {
       await loaded(v, 'loadeddata');
-      // the frame the video starts on; a little way in, as many files open on black
-      v.currentTime = Math.min((s.trimIn ?? 0) + 0.1, v.duration || 0);
-      await loaded(v, 'seeked');
-      return small(v, v.videoWidth, v.videoHeight);
+      // the frame the video starts on. Many open on black or fade in from it, so look further
+      // until there is something to see; a video that stays black keeps its first frame
+      const from = s.trimIn ?? 0;
+      const end = Number.isFinite(v.duration) ? v.duration - (s.trimOut ?? 0) : from + 60;
+      let first = null;
+      for (const ahead of [0.1, 1.5, 3, 6, (end - from) / 4]) {
+        v.currentTime = Math.max(0, Math.min(from + ahead, end - 0.1));
+        await loaded(v, 'seeked');
+        const frame = small(v, v.videoWidth, v.videoHeight);
+        if (!isDark(frame)) return frame;
+        first ??= frame;
+      }
+      return first;
     } finally {
       v.removeAttribute('src');
       v.load();
@@ -2132,7 +2149,11 @@ function frameOf(s) {
       if (cur !== project) return;
       frames.set(key, frame);
       drawThumbs();
-    }).catch(e => console.warn('no picture for', s.name, e));
+    }).catch(e => {
+      console.warn('no picture for', s.name, e);
+      // a browser may hold back loading in a tab that is not in view: ask again later
+      if (e.message === 'timeout') setTimeout(() => frames.delete(key), 20000);
+    });
   }
   return frames.get(key);
 }
